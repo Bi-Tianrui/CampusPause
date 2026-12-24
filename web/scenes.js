@@ -100,7 +100,9 @@ export function scene(kind, wet = false) {
   const id = ++serial;
   const inside = [
     'read',
+    'short_read',
     'study',
+    'short_study',
     'stretch',
     'music',
     'rest',

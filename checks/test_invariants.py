@@ -19,7 +19,7 @@ class PlannerProperties(unittest.TestCase):
                 activity=rng.choice(ACTIVITIES),
                 start=clock(a),
                 end=clock(b),
-                place=rng.choice(["inside", "any", "outside"]),
+                place=rng.choice(["inside", "any", "outside", "outside_only"]),
                 company=rng.choice(["solo", "together", "any"]),
                 buffer=rng.randrange(0, 40),
                 pool=rng.choice(["closed", "unknown", "open"]),
@@ -37,7 +37,9 @@ class PlannerProperties(unittest.TestCase):
 
             self.assertCountEqual(get(high), get(low))
             self.assertEqual(get(low), get(plan(args, None, w)))
-            self.assertEqual(get(plan(dict(args, feeling="good"), {"short_first": True}, w)), get(low))
+            self.assertEqual(
+                get(plan(dict(args, feeling="good"), {"short_first": True}, w)), get(low)
+            )
             self.assertFalse(low["changed_by_model"])
             for o in high["options"]:
                 self.assertLessEqual(minutes(o["return_at"]) + args["buffer"], b)
@@ -45,6 +47,7 @@ class PlannerProperties(unittest.TestCase):
                 self.assertEqual(sum(v["minutes"] for v in o["timeline"]), o["total"])
                 self.assertEqual(o["total"], o["prep"] + o["travel"] + o["duration"])
                 self.assertFalse(o["outside"] and (wet is not False or args["place"] == "inside"))
+                self.assertFalse(not o["outside"] and args["place"] == "outside_only")
                 self.assertFalse(o["group"] and args["company"] == "solo")
                 self.assertFalse(o["kind"] == "swim" and args["pool"] == "closed")
 

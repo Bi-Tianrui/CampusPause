@@ -1,0 +1,148 @@
+"""Reconcile a provider proposal with the user's current message, without storing quotes."""
+
+import re
+import unicodedata
+
+
+# A quote alone is insufficient: “想去游泳” is not evidence for an indoor-only
+# constraint. These broad cues guard the subject of a quote. The provider still
+# has to resolve intent, alternatives and the meaning of an unfamiliar phrase.
+CUES = {
+    "place": {
+        "inside": r"屋里|室内|屋内|室内场地|待在楼里|留在楼里|室内的",
+        "outside": r"室外|户外|外头|露天|出门|外边",
+    },
+    "company": {
+        "together": r"搭子|作伴|结伴|陪我|陪着|相约|同伴|有人陪|一块儿?|一起|人陪",
+        "solo": r"清静|独处|独自|自己|单独|独来独往|一个人",
+    },
+    "feeling": {
+        "tired": r"累|疲|困|倦|乏|抽空|没电|电量.{0,4}(?:低|空|底)|透支|耗尽|蔫|没劲|灌.{0,2}铅|撑不住|打哈欠",
+        "good": r"满血|满电|精神|活力|来劲|有劲|有力气|充沛|状态.{0,3}(?:好|棒)|生龙活虎",
+    },
+    "preference": {
+        "short": r"短|省时|省点时间|一小段|轻量|速战速决|少走|小圈|精简",
+        "long": r"长|久|常规|完整|多走|大圈|平时|标准版",
+    },
+    "mood": {
+        "down": r"堵|郁|烦|萎靡|闷|丧|乱|低落|伤心|压抑|难受|糟|难过|焦虑|失落|沮丧|担心|委屈",
+        "up": r"开心|快乐|雀跃|高兴|愉快|舒畅|愉悦|美滋滋|兴奋",
+    },
+}
+GOALS = {
+    "walk": "走|逛|踱|遛|散心|散步|溜达|压马路|转转|兜圈",
+    "study": "刷题|习题|课业|试卷|卷子|备考|论文|单词|功课|作业|学习|自习|报告|复习",
+    "read": "读|书|翻|小说|漫画|杂志|文献",
+    "review": "笔记|复盘|知识点|错题",
+    "rest": "休息|躺|歇|睡|小憩|放空|闭目|冥想|发呆|打盹",
+    "pause": "歇|小憩|休息|喘口气|缓缓",
+    "chat": "聊天|聊聊|聊一聊|说说话|谈心|唠嗑|倾诉",
+    "music": "听歌|音乐|歌单|耳机",
+    "stretch": "拉伸|伸展|舒展|松松筋骨",
+    "meal": "饭|餐|食堂|吃点|填饱肚子",
+    "coffee": "咖啡|拿铁|美式",
+    "run": "跑|慢跑",
+    "cycle": "骑|单车",
+    "swim": "游泳|游个泳|游几圈|泳池|水里游",
+    "basketball": "投篮|篮球|打球",
+    "badminton": "羽毛球|打羽球",
+    "gym": "健身|力量训练|举铁|撸铁",
+}
+MINUTE_ROLES = {
+    "travel": r"往返|来回|双程|两趟",
+    "prep": r"更衣|换洗|冲淋|准备|收尾",
+    "buffer": r"预留|留足|留出|机动|缓冲",
+    "duration": r"活动本身|水里待|游泳|慢跑|散步|看书|阅读|读书|练习|自习|专注",
+}
+
+
+def compact(s):
+    return re.sub(r"\s+", "", unicodedata.normalize("NFKC", s))
+
+
+def supported(key, value, quote, question):
+    text, span = compact(question), compact(quote)
+    if len(span) < 2 or span not in text or "〔已隐藏〕" in span:
+        return False
+    left = text[: text.index(span)]
+    # Do not let a provider quote only the object of a negation or a report
+    # about someone else. Explicit negatives are handled by the local route.
+    clause = re.split(r"[,。!?；;]", left)[-1] + span
+    if re.search(
+        r"别|不想|不愿|不要|拒绝|不去|不打算|不再|不喜欢|不考虑|不太|不在|不累|没说|并非|不是",
+        clause,
+    ):
+        return False
+    if key in ("mood", "feeling") and re.search(
+        r"他|她|同学|朋友|室友|昨天|昨晚|如果|假如|要是|会不会|可能会", clause
+    ):
+        return False
+    if key in ("start", "end"):
+        clocks = re.findall(r"(?<!\d)(\d{1,2})[:hH](\d{2})(?!\d)", span)
+        role = r"下课|出发|开始|能走" if key == "start" else r"前|回来|返回|截止|结束"
+        return (
+            len(clocks) == 1
+            and ("%02d:%s" % (int(clocks[0][0]), clocks[0][1])) == value
+            and bool(re.search(role, span))
+        )
+    if key in MINUTE_ROLES:
+        quantities = re.findall(r"(?<![\d.])(\d{1,3})(?:分钟|min)", span)
+        return (
+            quantities == [str(value)]
+            and bool(re.search(MINUTE_ROLES[key], span))
+            and not re.search("单程|分别|各", span)
+            and not re.search("备选|不行|来不及|否则|或者", left + span)
+        )
+    if key == "when":
+        return bool(
+            re.search("明天|明儿|明日|翌日" if value == "tomorrow" else "今天|今儿|今日", span)
+        )
+    if key == "city":
+        return value.removesuffix("市") in span
+    # Opening status and authorizations can only come from the host.
+    if key in ("activity", "alternative"):
+        is_backup = bool(re.search(r"备选|不行|不成|来不及|否则|不够|或者", left + span))
+        return is_backup == (key == "alternative") and bool(
+            re.search(GOALS.get(value, r"(?!)"), span)
+        )
+    cue = CUES.get(key, {}).get(value)
+    return bool(cue and re.search(cue, span))
+
+
+def reconcile(question, local, args, meta):
+    """Local facts and refusals take priority. Log field names, never raw quotes."""
+    updates = local.copy()
+    evidence = args.get("evidence", {})
+    meta.update(accepted=[], confirmed=[], rejected=[])
+    for key, value in args.items():
+        if key in ("evidence", "reply", "reason") or value in ("auto", "unknown", "any"):
+            continue
+        if key == "city":
+            value = value.removesuffix("市")
+        if key in updates:
+            if updates[key] == value:
+                meta["confirmed"].append(key)
+                continue
+            reason = "conflict_"
+        else:
+            allowed = supported(key, value, evidence.get(key, ""), question)
+            # A venue beside the first choice does not necessarily constrain
+            # the backup. Require explicit language for a global constraint.
+            if (
+                key == "place"
+                and value == "inside"
+                and (local.get("alternative") or args.get("alternative"))
+            ):
+                allowed = allowed and bool(
+                    re.search(r"只|仅|必须|一律|都要|全程|不出门", evidence.get(key, ""))
+                )
+            if key in ("activity", "alternative") and value in updates.get("avoid", ()):
+                allowed = False
+            if allowed:
+                updates[key] = value
+                meta["accepted"].append(key)
+                continue
+            reason = "unconfirmed_"
+        meta["rejected"].append(key)
+        meta["issues"].append(dict(stage="validation", reason=reason + key))
+    return updates

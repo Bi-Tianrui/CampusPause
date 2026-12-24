@@ -23,7 +23,9 @@ async function archive(source, id = 0, step = 0) {
   ordinal = step;
   return draw();
 }
-const initialLab = { profile: 'low', score: 2, q2: 2, q3: 3, q5: 2, q6_7: 2, q6_6: 3, snapshot: null };
+const initialLab = {
+  profile: 'low', activity: 'walk', score: 2, q2: 2, q3: 3, q5: 2, q6_7: 2, q6_6: 3, snapshot: null,
+};
 const lab = {
   ...initialLab,
   situation: 'first',
@@ -205,7 +207,9 @@ function adjustFields() {
       ? '自动选择时按各项活动的默认时长和开销计算。'
       : k === 'walk'
         ? '时长留空会比较大圈与小圈。填入时长则按你的指定时长安排。'
-        : '留空按默认分钟数计算。可填 0 表示没有往返或准备开销。';
+        : k === 'study' || k === 'read'
+          ? `时长留空会比较 10 分钟短版和 ${d[0]} 分钟常规版。填入时长则按指定时长安排。`
+          : '留空按默认分钟数计算。可填 0 表示没有往返或准备开销。';
 }
 function download() {
   const blob = new Blob([JSON.stringify(ui.exportLog(ctx), null, 2)], { type: 'application/json' });
@@ -221,6 +225,9 @@ async function changeSpace(arg) {
   ctx = await load(arg);
   suite = traceId = diaryDay = draft = '';
   await draw(true);
+}
+function compareSample({ profile, activity, score: q4, q2, q3, q5, q6_7, q6_6 }) {
+  return request('/api/compare', { profile, activity, q4, q2, q3, q5, q6_7, q6_6 });
 }
 async function click(id, arg) {
   const current = ui.activeTurn(ctx),
@@ -270,7 +277,7 @@ async function click(id, arg) {
     case 'export':
       return download();
     case 'archive':
-      return archive('offline');
+      return archive('offline_v2');
     case 'reviewStep':
       return archive(suite, record, Number(arg));
     case 'backToLive':
@@ -314,6 +321,13 @@ async function click(id, arg) {
     case 'study':
     case 'today':
       return go(id);
+    case 'compareReading': {
+      // Fixed example only. Never pass the current workspace's diary into this endpoint.
+      const sample = { ...initialLab, activity: 'read', score: 3, q5: 3, situation: 'first' };
+      sample.snapshot = await compareSample(sample);
+      Object.assign(lab, sample);
+      return go('study');
+    }
     case 'resetInputs':
       Object.assign(lab, initialLab, { situation: 'first' });
       return draw();
@@ -338,6 +352,7 @@ async function sendForm(form) {
         else delete f[key];
       }
       if (f.activity !== 'custom') delete f.custom_title;
+      if (!f.alternative || f.alternative === f.activity) delete f.alternative;
       if (f.activity !== 'swim') delete f.pool;
       return update('arrange', { facts: f }, '', () => go('today'));
     case 'diary':
@@ -397,10 +412,7 @@ document.addEventListener('change', (e) => {
           ? Number(el.value)
           : el.value,
       };
-      if (Object.hasOwn(initialLab, el.name)) {
-        const { profile, score: q4, q2, q3, q5, q6_7, q6_6 } = trial;
-        trial.snapshot = await request('/api/compare', { profile, q4, q2, q3, q5, q6_7, q6_6 });
-      }
+      if (Object.hasOwn(initialLab, el.name)) trial.snapshot = await compareSample(trial);
       Object.assign(lab, trial);
       await draw();
       document.querySelector(`.lab [name="${el.name}"]`)?.focus({ preventScroll: true });

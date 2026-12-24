@@ -106,6 +106,10 @@ export const titles = {
   long_walk: '校园大圈',
   short_walk: '校园小圈',
   walk_fixed: '校园散步',
+  read: '读几页书',
+  short_read: '短时阅读',
+  study: '专注自习',
+  short_study: '短时自习',
   pause: '小憩',
   review: '整理笔记',
 };
@@ -142,6 +146,7 @@ export const activeTurn = (c) => c.current && c.turns.find((t) => t.plan?.id ===
 const exampleLabels = {
   pool: '游泳与组会',
   walk: '散步与体感',
+  reading: '阅读与精力',
   rain: '避开降雨',
   study: '自习与独处',
   empty: '首次使用',
@@ -150,6 +155,7 @@ const exampleLabels = {
 export const sampleInfo = {
   pool: '在换洗、往返和组会之间留出时间。再试试提前开会。',
   walk: '看全天预测如何改变路线，再用当下体感调整。',
+  reading: '虚构日记接近 40% 提醒线。点开精力概率，查看单项改变一档时的变化。',
   rain: '逐小时查看情景预报，改选可行的室内活动。',
   study: '优先满足独处意愿，并留出会前准备时间。',
   empty: '没有任何日记，只按时间、天气和要求安排。',
@@ -244,6 +250,8 @@ function suggestions(c, t) {
     items = ['现在精神很好，想走大圈', '我想在室内休息', '换一个活动'];
   else if (t?.plan.first.kind === 'long_walk')
     items = ['有点累，想走小圈', '外面下雨了，重新安排', '换一个活动'];
+  else if (['short_read', 'short_study'].includes(t?.plan.first.kind))
+    items = ['现在精神很好，想选常规版', '预留 15 分钟', '换一个活动'];
   else if (f.start && f.end) items = ['留出 10 分钟', '换个活动', '我现在有点累'];
   else items = ['现在有 30 分钟，想放松', '看一下今天的精力预测'];
   return items.length
@@ -259,7 +267,7 @@ function planCard(c, t) {
       last?.kind === 'safety'
         ? '已暂停活动安排'
         : none
-          ? '这段时间不够用'
+          ? '暂无可行安排'
           : last?.kind === 'feedback'
             ? '反馈已记录'
             : c.turns.some((r) => r.plan)
@@ -269,7 +277,7 @@ function planCard(c, t) {
       last?.kind === 'safety'
         ? '请优先照顾自己的安全。'
         : none
-          ? '试试缩短活动，或换一个时段。'
+          ? '请再核对时段、场地或活动条件。'
           : last?.kind === 'clarify'
             ? last.reply
             : '可以用对话补充时间和活动，或直接填写条件。';
@@ -330,7 +338,7 @@ function evidence(c, t) {
     ? `${modes[e.mode]} · ${e.retrospective ? '补记回放' : e.observations + ' 天参照'}${e.fallback ? ' · 缺项' : ''}`
     : c.settings.mode === 'off'
       ? '可在日记中开启'
-      : '查看记录条件';
+      : t?.forecast_status === 'replay' ? '补记仅供回放' : '查看记录条件';
   let weatherTitle = w?.ok
     ? `${Math.min(...w.hours.map((h) => h.temp))}°${w.hours.length > 1 ? ' – ' + Math.max(...w.hours.map((h) => h.temp)) + '°' : ''}`
     : w
@@ -377,14 +385,21 @@ export function why(t) {
   const p = t.plan,
     o = p.first;
   const context = t.trace.find((x) => x.tool === 'plan_activity')?.params || {};
+  const positions = p.model_changes?.map((k) => (k === 'first' ? '首选' : '备选')).join('和');
   const reason = {
     diary: '已有当天的精力回顾，使用你的记录，不重新预测。',
     feeling: '本轮出现了明确的当下体感，优先参考你的感受。',
     preference: '优先尊重你指定的长短偏好。',
     forecast: p.changed_by_model
-      ? '两条路线都来得及。预测达到 40% 提醒线，把较短的路线排在前面。'
+      ? `同一活动的两个时长都可行。全天低精力概率为 ${pct(t.energy.probability)}，达到 40% 提醒线，优先展示短版。模型改变了${positions || '顺序'}。`
       : '预测达到提醒线，但没有改变前两项的顺序。',
-    standard: '满足你的时间和活动偏好后，按预设顺序排列。',
+    standard: t.forecast_status === 'replay'
+      ? '前一天的日记是补记的。本轮仅依据可用时间和活动条件安排。'
+      : t.energy && !p.comparable?.length
+        ? '候选中没有两种同时可行、可以互换的时长，预测没有改变排序。'
+        : t.energy && !t.energy.short_first
+          ? '全天低精力概率低于 40%，保留常规顺序。'
+          : '满足你的时间和活动偏好后，按预设顺序排列。',
   }[p.reason];
   const blocked = p.excluded.slice(0, 5);
   return `<h3>先检查时间和要求</h3><p>${esc(o.title)}需要 ${o.travel} 分钟往返、${o.prep} 分钟准备与收尾、${o.duration} 分钟活动。扣除 ${p.buffer} 分钟预留，空档还有 ${p.available} 分钟。</p>
@@ -399,17 +414,43 @@ export function why(t) {
   <p class="hint">全天预测不判断即时体力，也不决定能否运动。时长与路线是可编辑的计划假设。</p>${act('trace', '查看调用记录 ' + icon('right', 14), 'link', t.id)}`;
 }
 
+function sensitivity(e) {
+  if (!e.sensitivity) return '';
+  const cell = (v) => {
+    if (v == null) return '<td aria-label="已到边界">—</td>';
+    const change = 100 * (v - e.probability);
+    const crossed = (v >= e.threshold) !== e.short_first;
+    return `<td${crossed ? ' class="crossed"' : ''}>${pct(v)}<small>${change > 0 ? '+' : ''}${change.toFixed(1)}${crossed ? ' *' : ''}</small></td>`;
+  };
+  return `<details class="sensitivity"><summary>昨天的回答改变一档，预测会怎样？</summary>
+    <p class="micro">固定其他回答和历史，分别重新计算。小字是相对本次预测的百分点变化，* 表示跨过提醒线。</p>
+    <table><thead><tr><th>日记项目</th><th>降低一档</th><th>提高一档</th></tr></thead>
+    <tbody>${Object.entries(e.sensitivity).map(([key, v]) =>
+      `<tr><td>${esc(qNames[key])}</td>${cell(v.lower)}${cell(v.higher)}</tr>`
+    ).join('')}</tbody></table>
+    <p class="micro">— 表示已到量表边界。各项变化不能相加，也不能证明因果关系。试算只在本机进行，不会修改日记。</p>
+    </details>`;
+}
+
 export function energyDetails(c, t) {
   const e = t?.energy;
+  if (!e && t?.forecast_status === 'replay')
+    return `<p>前一天的日记在目标日才补填。正式安排没有使用补记分数。可单独查看回放，当前计划会保留。</p>${act('predict', '查看补记回放', 'primary')}`;
+  if (!e && t?.model_failure) return '<p>模型未能完成推断，本轮按时间和个人要求安排。</p>';
+  if (!e && t?.forecast_status === 'off') return '<p>已关闭或按你的要求跳过精力预测。本轮没有用日记排序。</p>';
   if (!e)
     return `<p>${c.settings.mode === 'off' ? '日记预测未开启。' : c.diary.some((d) => d.day === c.day) ? '今天已有回顾，不再预测今天。' : '只有在已授权、有前一天记录、且需要评估时才会计算。'}无评分时也可以规划。</p>${act('diary', '打开精力日记', 'primary')}`;
   return `<span class="eyebrow">${esc(e.day)} · ${modes[e.mode]} · ${e.backend === 'torch' ? 'PyTorch' : '本机 Python'}</span><div class="big-number">${pct(e.probability)}</div>
     <p>当天结束时，把全天身体精力评为 1 或 2 分（满分 5 分）的估计概率。</p>
     <div class="compare-row"><span>过去 28 天的有效参照</span><b>${e.observations} 天</b></div>
     <div class="compare-row"><span>平滑后的个人基线</span><b>${pct(e.prior)}</b></div>
-    <div class="compare-row"><span>排序提醒线</span><b>40% · ${e.short_first ? '已达到' : '未达到'}</b></div>
+    <div class="compare-row"><span>排序提醒线</span><b>${e.retrospective ? '回放不参与排序' : '40% · ' + (e.short_first ? '已达到' : '未达到')}</b></div>
+    ${e.excluded_late ? `<p class="micro">已排除在目标日或之后才补记的 ${e.excluded_late} 条历史记录。</p>` : ''}
+    ${sensitivity(e)}
     <p class="note">${e.retrospective ? '包含目标日才补记的信息，仅供回放。' : ''}${e.fallback ? '昨天六题未填全，本轮改用一题版。' : ''}${e.observations < 7 ? '个人参照不足一周，请谨慎参考。' : ''}昨天单独输入，参照窗从前天向前计算。模型对个人日间波动的辨别有限，不能判断当下体力。</p>
-    ${act('diary', '查看日记', 'secondary')} ${act('study', '对照模型', 'primary')}`;
+    ${act('diary', '查看日记', 'secondary')} ${c.example === 'reading'
+      ? act('compareReading', '对照原始阅读示例', 'primary')
+      : act('study', '对照模型', 'primary')}`;
 }
 
 export function weatherDetails(c, t) {
@@ -436,8 +477,9 @@ export function formFields(c, item = null) {
     personal = c.space === 'personal';
   const k = item?.kind,
     walk = k?.includes('walk');
-  const kind = item ? (walk ? 'walk' : k) : f.activity || 'auto';
-  const pref = k === 'short_walk' ? 'short' : k === 'long_walk' ? 'long' : f.preference || 'auto';
+  const kind = item ? (walk ? 'walk' : k.replace(/^short_/, '')) : f.activity || 'auto';
+  const variant = item && ['short_walk', 'long_walk', 'short_study', 'short_read'].includes(k);
+  const pref = variant ? (k.startsWith('short') ? 'short' : 'long') : f.preference || 'auto';
   const quick = personal && c.now > '22:50';
   const start = f.start || (personal && !quick ? c.now : '17:00');
   let end = f.end;
@@ -456,6 +498,9 @@ export function formFields(c, item = null) {
       ),
     );
   const override = !!item;
+  const alternatives = Object.fromEntries(
+    Object.entries(names).filter(([id]) => !['auto', 'custom'].includes(id)),
+  );
   return `<form id="arrange" class="stack">
     <div class="fields">
     ${label('哪一天', select('when', { today: '今天', tomorrow: '明天' }, f.when || (quick ? 'tomorrow' : 'today')))}
@@ -463,7 +508,7 @@ export function formFields(c, item = null) {
     ${label('活动名称', input('custom_title', 'text', f.custom_title || '', 'maxlength="24" placeholder="如 社团布置"'), 'span-all custom-title')}
     ${label('最早出发', input('start', 'time', start, 'required'))}
     ${label('最晚返回', input('end', 'time', end, 'required'))}
-    ${num('duration', '活动时长（分）', walk && k !== 'walk_fixed' ? '' : (item?.duration ?? f.duration))}
+    ${num('duration', '活动时长（分）', variant ? '' : (item?.duration ?? f.duration))}
     ${num('buffer', '额外预留（分）', f.buffer ?? 0)}
     ${num('travel', '往返合计（分）', item?.travel ?? f.travel)}
     ${num('prep', '准备与收尾（分）', item?.prep ?? f.prep)}
@@ -471,12 +516,13 @@ export function formFields(c, item = null) {
     <p class="micro" id="estimate">留空时按活动默认值计算。</p>
     <div class="fields">
     ${label('现在的体感', select('feeling', { unknown: '没有说明', good: '精神不错', tired: '有点累' }, f.feeling))}
-    ${label('路线偏好', select('preference', { auto: '没有偏好', short: '短一点', long: '常规长度' }, pref))}
+    ${label('长短偏好', select('preference', { auto: '没有偏好', short: '短一点', long: '常规长度' }, pref))}
     ${label('同伴', select('company', { any: '均可', solo: '想独处', together: '希望结伴' }, f.company))}
-    ${label('场地', select('place', { any: '均可', inside: '只选室内', outside: '偏好室外' }, f.place))}
+    ${label('场地', select('place', { any: '均可', inside: '只选室内', outside: '偏好室外', outside_only: '只选室外' }, f.venue_only ? 'any' : f.place))}
+    ${label('备选活动', select('alternative', { '': '自动选择', ...alternatives }, override ? '' : f.alternative), 'span-all')}
     ${label('泳池状态', select('pool', { unknown: '尚未确认', open: '已确认开放', closed: '暂不可用' }, f.pool), 'pool-status span-all')}
     </div>
-    <p class="micro">表单在本机重新计算。${override ? '已带入备选活动的时间。' : ''}填写的开销仅适用于所选活动。自定活动默认在室内进行。</p>
+    <p class="micro">表单在本机重新计算。${override ? '已带入备选活动的时间。' : ''}活动时长、往返和准备仅针对首选。保持两个活动不变时保留备选的原有时间开销。自定活动默认在室内进行。</p>
     ${footer('计算安排')}</form>`;
 }
 
@@ -489,7 +535,7 @@ export function settings(c) {
       ? { off: '已禁用联网' }
       : { off: '关闭', live: 'Open-Meteo 逐时预报' };
   const remote = c.remote_available
-    ? '启用后，每轮发送经基础遮盖的本轮消息、必要上下文和核验后的计划摘要（可能含预测概率），不发送原始日记表。可能产生费用。'
+    ? '启用后，向 DeepSeek 发送经基础遮盖的本轮消息、必要上下文、工具可用性和计划摘要。日记表、预测概率与天气结果留在本机。请勿在消息中写入隐私信息。可能产生费用。'
     : c.offline
       ? '启动时已禁用外部服务。'
       : '本机未配置密钥。可以直接使用本地模式。';
@@ -628,7 +674,7 @@ export function diaryPage(c, chosen) {
 export function exportLog(c) {
   // No free text, city, notes, or individual answers in the exported diagnostics.
   return {
-    format: 1,
+    format: 2,
     scope: c.space,
     events: c.turns.map((t) => ({
       id: t.id,
@@ -636,7 +682,12 @@ export function exportLog(c) {
       kind: t.kind,
       ms: t.ms,
       engine: t.engine,
-      remote: t.remote,
+      remote: t.remote && {
+        calls: t.remote.calls,
+        checks: t.remote.issues.length,
+        added: t.remote.added?.length,
+        removed: t.remote.removed?.length,
+      },
       tools: t.trace.map((x) => ({
         tool: x.tool,
         id: x.id,
@@ -655,14 +706,50 @@ export function exportLog(c) {
     })),
   };
 }
+
+const fieldLabels = {
+  start: '出发', end: '返回', when: '日期', city: '城市', activity: '首选', alternative: '备选',
+  travel: '往返', prep: '准备', buffer: '预留', duration: '活动时长', pool: '泳池状态',
+  preference: '长短偏好', feeling: '体感', company: '同伴', place: '场地', mood: '心情',
+};
+const issueLabels = {
+  invalid_sequence: '工具顺序或格式无效', duplicate_dependency: '重复工具',
+  unknown_dependency: '出现未知工具', dependency_adjustment: '按权限和候选条件调整工具',
+  explicit_intent: '与明确意图冲突，使用本地判断', unavailable: '服务暂不可用',
+  invalid_response: '返回格式有误', unsupported_response: '回答包含未核实的内容',
+  ungrounded_detail: '计划外的描述', evidence_mismatch: '编号或占位符不一致',
+  single_tool_required: '需要一个明确意图', invalid_fields: '字段不符合约定',
+};
+
+function remoteTrace(t) {
+  const m = t.remote;
+  if (!m) return '';
+  const phases = { ...tools, listen: '倾听', ask_feedback: '请求确认反馈' };
+  const route = (items) => esc(items.map((x) => tools[x] || x).join(' → ') || '无工具');
+  const fields = (items) => esc(items.map((x) => fieldLabels[x] || x).join('、'));
+  const issues = m.issues.map(({ reason }) => {
+    const match = reason.match(/^(unconfirmed|conflict)_(.*)$/);
+    if (match)
+      return fields([match[2]]) + (match[1] === 'conflict' ? '与本机识别冲突' : '缺少明确依据');
+    return esc(issueLabels[reason] || reason);
+  });
+  const clarification = t.kind === 'clarify' && m.route === 'plan_activity';
+  return `<div class="note"><b>DeepSeek · ${m.calls} 次请求 · ${esc(phases[m.route] || '未取得有效意图')}</b>
+    <p>原始提议　${m.route ? route(m.proposed) : '未通过校验'}</p>
+    ${m.normalized ? `<p>规范顺序　${route(m.normalized)}</p>` : ''}
+    <p>实际使用　${route(m.executed)}</p>
+    ${clarification ? '<p>先补充条件，暂不执行规划。</p>' : ''}
+    ${m.added?.length ? `<p>程序补充　${route(m.added)}</p>` : ''}
+    ${m.removed?.length && !clarification ? `<p>没有执行　${route(m.removed)}</p>` : ''}
+    ${m.accepted?.length ? `<p>从原话补充　${fields(m.accepted)}</p>` : ''}
+    ${m.confirmed?.length ? `<p>双方一致　${fields(m.confirmed)}</p>` : ''}
+    ${m.rejected?.length ? `<p>未采用提议　${fields(m.rejected)}</p>` : ''}
+    ${issues.length ? `<small>核验记录　${issues.join('，')}</small>` : ''}</div>`;
+}
+
 export function traceDetail(t) {
   if (!t) return '<p class="hint">这段对话还没有运行记录。</p>';
-  const meta = t.remote;
-  const proposal = meta
-    ? `<div class="note"><b>DeepSeek · ${meta.calls} 次请求</b><p>原始提议　${esc(meta.proposed.map((x) => tools[x] || x).join(' → ') || '无工具')}</p>
-    <p>实际使用　${esc(meta.executed.map((x) => tools[x] || x).join(' → ') || '无工具')}</p>
-    ${meta.issues.length ? `<small>核验记录　${meta.issues.map((v) => esc(v.stage + ' / ' + v.reason)).join('，')}</small>` : ''}</div>`
-    : '';
+  const proposal = remoteTrace(t);
   return `<div class="detail"><span class="eyebrow">${engines[t.engine]} · ${t.ms} ms</span>
     <h3>${esc(t.question)}</h3><p class="hint">${esc(t.at.slice(0, 19).replace('T', ' '))}　UTC+8 · ${esc(t.id)}</p>${proposal}
     <div class="trace-list">${
@@ -693,7 +780,7 @@ export function logPage(c, id) {
     ) +
     `<div class="log-layout"><section class="card log-rows">${turns.map((r, i) => act('chooseTrace', `<div class="row"><b>${kinds[r.kind]}</b><small>${r.at.slice(11, 19)}</small></div><span>${esc(r.question)}</span><small>${r.trace.length} 个工具 · ${engines[r.engine]}</small>`, 'log-select ' + (t.id === r.id ? 'selected' : ''), r.id)).join('') || '<p class="padded">暂无记录</p>'}</section>
    <section class="card padded">${traceDetail(t)}</section></div>
-   <p class="micro">简化记录不含聊天原文、具体位置、日记分数或预测概率。仍包含时间、工具名、活动类型和运行编号，请只在需要时分享。</p>`
+   <p class="micro">简化记录只用于排查问题，保留时间、工具名、活动类型、调用次数和编号。聊天原文、位置、日记分数、预测概率与参数核验细节均不导出。完整虚构样例可在「验证回放」查看。</p>`
   );
 }
 
@@ -770,9 +857,10 @@ export function studyPage(c, study, choice) {
     .join('');
   return (
     subhead(c, '模型对照', '使用固定的虚构日记做可重复对照。这里的修改不会影响你的安排。') +
-    `<section class="card padded lab"><div class="row"><h2>同一个空档，谁会改变建议？</h2><span class="badge">17:00 – 18:00 · 散步</span></div>
+    `<section class="card padded lab"><div class="row"><h2>同一个空档，谁会改变建议？</h2><span class="badge">17:00 – 18:00 · 虚构示例</span></div>
       <div class="lab-fields">${label('更早 14 天', select('profile', { low: '低精力较多', steady: '低精力较少' }, choice.profile))}
       ${label('昨天的身体精力', select('score', { 1: '1 分', 2: '2 分', 3: '3 分', 4: '4 分', 5: '5 分' }, choice.score))}
+      ${label('活动目标', select('activity', { walk: '散步', study: '自习', read: '阅读' }, choice.activity))}
       ${label('现在的情况', select('situation', scenarios, choice.situation))}</div>
       <div class="control-header"><b>昨天的其余五项</b>${act('resetInputs', '恢复示例', 'link')}</div>
       <div class="control-fields">${['q2', 'q6_7', 'q3', 'q5', 'q6_6']
@@ -783,7 +871,7 @@ export function studyPage(c, study, choice) {
         })
         .join('')}</div>
       <div class="sim-grid predictions">${rows}</div>
-      <p class="micro">蓝条表示全天低精力的预测概率，刻线为 40%。一题版读取身体精力，三题对照加上睡眠和活动时长，六题版再加入专注、情绪和社交时长。试着只改变情绪，再比较三项预测。</p>
+      <p class="micro">蓝条表示全天低精力的预测概率，刻线为 40%。一题版读取身体精力，三题对照加上睡眠和活动时长，六题版再加入专注、情绪和社交时长。${choice.activity !== 'walk' && col === 'wet' ? '阅读和自习均按室内活动处理，降雨不改变顺序。' : '试着只改变情绪，再比较三项预测。'}</p>
       <details><summary>查看输入与计算过程</summary><p class="hint">从早到晚的 15 天身体精力　${replay.q4.join(' · ')}。最后一项为昨天。一题版与六题版使用同一套本地推断程序。三题对照读取预先用该模型算好的 300 组虚构组合，五种方式使用同一规划器。这里只展示输入变化引发的模型响应，不能推断因果关系。</p></details>
     </section>
     <section class="card padded lab"><div class="row"><h2>开发集表现</h2>${select('scheme', { group: '按人分组五折', time: '按日期前推' }, choice.scheme, 'aria-label="验证方式"')}</div>
@@ -810,6 +898,7 @@ export function studyPage(c, study, choice) {
 
 export function archivePage(pack, source, record, ordinal) {
   const a = pack.summary;
+  const q = pack.quality?.combined;
   const initial = source === 'online',
     fixed = source === 'retest';
   const r = pack.runs[record] || pack.runs[0];
@@ -823,8 +912,15 @@ export function archivePage(pack, source, record, ordinal) {
   const caption = initial
     ? '真实 DeepSeek 调用，使用虚构人物和情景天气。首轮第 01 题失败，修复前的输出原样保留。'
     : fixed
-      ? '只复测了原先失败的第 01 题，共执行三次。没有重新跑整套在线测试。'
-      : '使用真实模型权重、内置情景天气与本地对话。故障题会主动模拟服务不可用。';
+      ? '这是首次修复时的单题记录，只包含第 01 题的三次执行。'
+      : source === 'online_v2'
+        ? '新版通过 DeepSeek 完成对话，使用虚构日记和情景天气。工具链成绩包含程序校验和回退。'
+        : '使用真实模型权重、内置情景天气与本地对话。故障题会主动模拟服务不可用。';
+  const diagnostics = q
+    ? `<p class="micro">首轮标注字段吻合 ${q.slots_ok}/${q.slots_total}。${q.remote_turns
+        ? `进入在线流程的 ${q.remote_turns} 轮中，原始提议与预期工具顺序一致 ${q.raw_sequence_ok} 轮。单独处理追问、允许独立工具交换顺序后，意图与工具均正确 ${q.intent_and_tools_ok} 轮。${q.host_adjustments ? '程序在 ' + q.host_adjustments + ' 轮中增删了前置工具。' : '各轮均无需增删前置工具。'}另有 ${q.rejected_fields} 项参数提议未采用。`
+        : '未调用在线对话。'}耗时统计到控制器返回，未计入浏览器绘制。</p>`
+    : '';
   return (
     subhead(
       null,
@@ -834,7 +930,10 @@ export function archivePage(pack, source, record, ordinal) {
     ) +
     `<section class="card padded lab">
       <div class="row archive-select">
-        ${label('记录来源', select('suite', { offline: '离线完整验证', online: 'DeepSeek 首轮验证', retest: 'DeepSeek 修复后单题复测' }, source))}
+        ${label('记录来源', select('suite', {
+          offline_v2: '新版 · 28 题离线', online_v2: '新版 · 28 题 DeepSeek',
+          offline: '历史 · 16 题离线', online: '历史 · 16 题 DeepSeek', retest: '历史 · 泳池单题复测',
+        }, source))}
         ${label('任务和轮次', select('sample', tabs, record))}
       </div>
       <div class="sim-grid">${[
@@ -846,6 +945,7 @@ export function archivePage(pack, source, record, ordinal) {
         .map(([k, v]) => `<div class="sim"><span>${k}</span><strong>${v}</strong></div>`)
         .join('')}</div>
       <p class="micro">${caption}${initial ? ' 20 轮请求了大模型，其中 12 轮原始工具序列符合任务期望。上表展示的是程序核验和回退后的结果。' : ''}</p>
+      ${diagnostics}
     </section>
     <div class="log-layout"><section class="card log-rows">
       ${r.turns
@@ -863,7 +963,9 @@ export function archivePage(pack, source, record, ordinal) {
       ${initial && r.case === '01' ? act('fixedCase', '查看修复后复测 ' + icon('next', 16), 'link recheck') : ''}
     </section>
     <section class="card padded">
-    ${step.errors.length ? `<p class="error">这轮没有按要求查询天气，首选也不符合预期。泳池在室内，不能由此推出用户只接受室内活动。</p>` : ''}
+    ${step.errors.length ? `<p class="error">${initial && r.case === '01'
+      ? '这轮没有按要求查询天气，首选也不符合预期。泳池在室内，不能由此推出用户只接受室内活动。'
+      : '未通过的检查　' + esc(step.errors.join('、'))}</p>` : ''}
     ${traceDetail(step)}</section></div>`
   );
 }

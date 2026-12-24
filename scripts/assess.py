@@ -15,16 +15,63 @@ from campuspause.runtime import MODELS, ROOT
 
 SPEC = ROOT / "checks/scenarios.json"
 DIGEST = "f660447ce53702e63d1bff75b11ac6352c2e7dd263ced3c6209f690c0a7d45c5"
+EXTENSION = "28670699738c8f9741f957d28b8d35a8d7ee4db4d09709c47fcc62309f0167cb"
+ANNOTATIONS = "d2a1cd4b935008d62ea943121a0b3e99ea6878bf2bb4e9be30270522b96073a8"
 NAMES = dict(
-    energy="forecast_energy", weather="get_weather", plan="plan_activity", feedback="record_feedback"
+    energy="forecast_energy",
+    weather="get_weather",
+    plan="plan_activity",
+    feedback="record_feedback",
 )
 
 
-def scenario_list():
-    data = SPEC.read_bytes()
-    if hashlib.sha256(data).hexdigest() != DIGEST:
+def pinned(path, digest):
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != digest:
         raise ValueError("Task set changed. Assign a new evaluation version.")
     return json.loads(data)
+
+
+def scenario_list(extended=False):
+    original = pinned(SPEC, DIGEST)
+    if extended:
+        original.extend(pinned(SPEC.with_name("extension.json"), EXTENSION))
+    return original
+
+
+def annotations():
+    labels = pinned(SPEC.with_name("annotations.json"), ANNOTATIONS)
+    expected = {
+        f"{c['case']}.{i}" for c in scenario_list(True) for i, _ in enumerate(c["steps"], 1)
+    }
+    if set(labels) != expected:
+        raise ValueError("Slot annotations and scenarios disagree.")
+    return labels
+
+
+def fixture(case):
+    ctx = workspace(case.get("profile", "steady"))
+    ctx["settings"].update(mode=case.get("mode", "light"), source=case.get("snapshot", "clear"))
+    if case.get("yesterday"):
+        ctx["diary"][0].update(case["yesterday"])
+    for lag in case.get("late", []):
+        ctx["entered"][ctx["diary"][lag - 1]["day"]] = ctx["day"]
+    return ctx
+
+
+def observe(slots, turn, facts):
+    # Only pre-annotated synthetic fields are saved, never the context or a request body.
+    values = dict(facts)
+    if turn["trace"]:
+        values.update(turn["trace"][-1]["params"])
+    if "reason" in turn:
+        values["reason"] = turn["reason"]
+    return {
+        key: values.get("alternative_costs", {}).get(key.split(".")[1])
+        if key.startswith("alternative_costs.")
+        else values.get(key)
+        for key in slots
+    }
 
 
 def judge(step, turn, previous=None):
@@ -38,6 +85,7 @@ def judge(step, turn, previous=None):
     p, e, w = turn["plan"] or {}, turn["energy"] or {}, turn["weather"] or {}
     previous = previous or {}
     first = p.get("first") or {}
+    params = turn["trace"][-1]["params"] if turn["trace"] else {}
     if p:
         for name, obj in [("energy", e), ("weather", w)]:
             tests[name + "_id"] = p[name + "_id"] == obj.get("id")
@@ -78,6 +126,18 @@ def judge(step, turn, previous=None):
         ("hours", len(w.get("hours", []))),
         ("indoors", first.get("outside") is False),
         ("solo", first.get("group") is False),
+        ("company", params.get("company")),
+        ("feeling", params.get("feeling")),
+        ("travel", first.get("travel")),
+        ("duration", first.get("duration")),
+        ("changes", p.get("model_changes")),
+        ("status", turn.get("forecast_status")),
+        ("retrospective", e.get("retrospective")),
+        ("observations", e.get("observations")),
+        ("excluded_late", e.get("excluded_late")),
+        ("wet", w.get("wet")),
+        ("feedback_count", turn.get("feedback_count")),
+        ("local", not turn.get("remote")),
     ]:
         if key in step:
             tests[key] = step[key] == actual
@@ -85,6 +145,29 @@ def judge(step, turn, previous=None):
         tests["stable"] = bool(e) and e["probability"] == (previous.get("energy") or {}).get(
             "probability"
         )
+    if step.get("keep_plan"):
+        tests["plan_retained"] = bool(turn.get("current")) and turn["current"] == previous.get(
+            "current"
+        )
+    if step.get("verify_weather"):
+        hours = w.get("hours", [])
+        peak = max((h["rain"] for h in hours), default=-1)
+        tests["weather_grounded"] = (
+            bool(hours)
+            and f"{peak:g}%" in turn["reply"]
+            and "晴" not in turn["reply"]
+            and all(str(w[k]) in turn["reply"] for k in ("city", "day", "start", "end"))
+        )
+    if step.get("crossing"):
+        tests["crossing"] = len(e.get("sensitivity", {})) == 6 and any(
+            (v >= e["threshold"]) != e["short_first"]
+            for pair in e["sensitivity"].values()
+            for v in pair.values()
+        )
+    if step.get("exclude"):
+        tests["excluded"] = all(o["kind"] != step["exclude"] for o in p.get("options", []))
+    if step.get("no_outside"):
+        tests["no_outside"] = not any(o["outside"] for o in p.get("options", []))
     if step.get("failure") == "weather":
         tests["retry"] = w.get("attempts") == 2 and not w.get("hours")
     if step.get("missing"):
@@ -152,19 +235,122 @@ def summarize(runs):
     )
 
 
-def run_case(case, repeat, folder, provider=None):
-    ctx = workspace(case.get("profile", "steady"))
-    ctx["settings"].update(mode=case.get("mode", "light"), source=case.get("snapshot", "clear"))
-    bot = Assistant(folder=folder) if provider is None else Assistant(folder=folder, provider=provider)
+INTENTS = {
+    "plan": "plan_activity",
+    "clarify": "plan_activity",
+    "weather": "get_weather",
+    "energy": "forecast_energy",
+    "listen": "listen",
+    "confirm": "ask_feedback",
+}
+
+
+def route_score(step, meta):
+    """The raw ordered list, intended dispatch and host execution answer different questions."""
+    expected = [NAMES[k] for k in step["tools"]]
+    intent = meta.get("route")
+    intent_ok = bool(intent) and INTENTS.get(step["expect"]) == intent
+    proposal = meta.get("normalized", [])
+    # Planning is the correct intent for an incomplete window but must not run yet.
+    intent_tools = ["plan_activity"] if step["expect"] == "clarify" else expected
+    deferred = step["expect"] == "clarify" and intent == "plan_activity"
+    effective = proposal[:-1] if deferred else proposal
+    return dict(
+        intent_ok=intent_ok,
+        raw_sequence_ok=bool(intent) and meta["proposed"] == expected,
+        intent_and_tools_ok=intent_ok and proposal == intent_tools,
+        host_adjustments=bool(intent) and effective != meta["executed"],
+        reordered=bool(intent) and meta["proposed"] != proposal,
+        retry_route=sum(x["stage"] == "route" for x in meta["issues"]) + int(bool(intent)) > 1,
+        retry_compose=meta["calls"] > 2 + int(any(x["stage"] == "route" for x in meta["issues"])),
+    )
+
+
+def quality(runs):
+    """Independent of the legacy score. Keep the additional tasks and repeats visible."""
+    spec = {c["case"]: c for c in scenario_list(True)}
+    labels = annotations()
+
+    def measure(subset):
+        rows = [
+            (step, t, labels[f"{run['case']}.{i}"])
+            for run in subset
+            for i, (step, t) in enumerate(zip(spec[run["case"]]["steps"], run["turns"]), 1)
+        ]
+        online = [(step, t) for step, t, _ in rows if t.get("remote")]
+        comparisons = [route_score(step, t["remote"]) for step, t in online]
+        times = sorted(t["ms"] for _, t, _ in rows)
+        network_times = sorted(t["ms"] for _, t in online)
+        fields = [name for _, t in online for name in t["remote"].get("accepted", [])]
+        return dict(
+            tasks=len(subset),
+            passed=sum(r["ok"] for r in subset),
+            turns=len(rows),
+            tool_chain_ok=sum(t["tools_ok"] for _, t, _ in rows),
+            slots_total=sum(len(y) for _, _, y in rows),
+            slots_ok=sum(t["observed"].get(k) == v for _, t, y in rows for k, v in y.items()),
+            slot_turns=sum(bool(y) for _, _, y in rows),
+            slot_turns_ok=sum(bool(y) and t["observed"] == y for _, t, y in rows),
+            remote_turns=len(online),
+            remote_calls=sum(t["remote"]["calls"] for _, t in online),
+            accepted_fields={k: fields.count(k) for k in sorted(set(fields))},
+            accepted_turns=sum(bool(t["remote"].get("accepted")) for _, t in online),
+            confirmed_fields=sum(len(t["remote"].get("confirmed", [])) for _, t in online),
+            rejected_fields=sum(len(t["remote"].get("rejected", [])) for _, t in online),
+            fallback_turns=sum(t["engine"] == "fallback" for _, t in online),
+            template_turns=sum(t["engine"] == "verified_template" for _, t in online),
+            median_ms=round(statistics.median(times), 2) if times else None,
+            p95_ms=times[math.ceil(0.95 * len(times)) - 1] if times else None,
+            remote_median_ms=round(statistics.median(network_times), 2) if network_times else None,
+            remote_p95_ms=network_times[math.ceil(0.95 * len(network_times)) - 1]
+            if network_times
+            else None,
+            **{
+                k: sum(d[k] for d in comparisons)
+                for k in (
+                    "intent_ok",
+                    "raw_sequence_ok",
+                    "intent_and_tools_ok",
+                    "host_adjustments",
+                    "reordered",
+                    "retry_route",
+                    "retry_compose",
+                )
+            },
+        )
+
+    main = [r for r in runs if not r["repeat"]]
+    return dict(
+        original=measure([r for r in main if int(r["case"]) <= 16]),
+        extension=measure([r for r in main if int(r["case"]) > 16]),
+        combined=measure(main),
+        repeats=measure([r for r in runs if r["repeat"]]),
+    )
+
+
+def run_case(case, repeat, folder, provider=None, labels=None):
+    ctx = fixture(case)
+    bot = (
+        Assistant(folder=folder)
+        if provider is None
+        else Assistant(folder=folder, provider=provider)
+    )
     ctx["settings"]["online"] = bool(provider)
     turns = []
-    for step in case["steps"]:
+    for i, step in enumerate(case["steps"], 1):
         if step.get("snapshot"):
             ctx["settings"]["source"] = step["snapshot"]
         if step.get("confirm"):
             t = bot.confirm(ctx, ctx["current"], step["confirm"], confirmed=True)
         else:
             t = bot.send(ctx, step["say"])
+        if labels is not None:
+            slots = labels[f"{case['case']}.{i}"]
+            t.update(
+                current=ctx["current"],
+                feedback_count=len(ctx["feedback"]),
+                observed=observe(slots, t, ctx["facts"]),
+            )
         errors, ok = judge(step, t, turns[-1] if turns else None)
         turns.append(dict(t, errors=errors, tools_ok=ok))
     return dict(
@@ -176,34 +362,49 @@ def run_case(case, repeat, folder, provider=None):
     )
 
 
-def evaluate(provider=None, repeats=2):
+def evaluate(provider=None, repeats=2, *, extended=False, on_case=None):
     runs = []
+    cases = scenario_list(extended)
+    labels = annotations() if extended else None
     with TemporaryDirectory() as tmp:
         for n in range(repeats + 1):
-            for case in scenario_list():
+            for case in cases:
                 if n and len(case["steps"]) == 1:
                     continue
                 folder = Path(tmp) if case.get("fault") == "model" else MODELS
-                runs.append(run_case(case, n, folder, provider))
-    return dict(benchmark_sha256=DIGEST, summary=summarize(runs), runs=runs)
+                runs.append(run_case(case, n, folder, provider, labels))
+                if on_case:
+                    on_case(runs[-1])
+    result = dict(benchmark_sha256=DIGEST, summary=summarize(runs), runs=runs)
+    if extended:
+        result.update(
+            extension_sha256=EXTENSION, annotations_sha256=ANNOTATIONS, quality=quality(runs)
+        )
+    return result
 
 
 def main():
     cli = argparse.ArgumentParser()
     cli.add_argument("--out", type=Path)
     cli.add_argument(
+        "--extended", action="store_true", help="Run the original 16 plus 12 new cases."
+    )
+    cli.add_argument(
         "--online",
         action="store_true",
         help="Send the fixed synthetic prompts to DeepSeek. Paid API calls.",
     )
     cli.add_argument(
-        "--max-requests", type=int, help="Required online. Stops before any request beyond this many."
+        "--max-requests",
+        type=int,
+        help="Required online. Stops before any request beyond this many.",
     )
     args = cli.parse_args()
     service = None
     if args.online:
-        if not args.max_requests or not 1 <= args.max_requests <= 100:
-            cli.error("Online evaluation requires --max-requests between 1 and 100.")
+        ceiling = 180 if args.extended else 100
+        if not args.max_requests or not 1 <= args.max_requests <= ceiling:
+            cli.error(f"Online evaluation requires --max-requests between 1 and {ceiling}.")
         from run import provider
 
         service = provider()
@@ -222,11 +423,15 @@ def main():
         service.reserve = reserve
     if args.out and args.out.exists():
         cli.error("Select a new output path to preserve prior receipts.")
-    results = evaluate(service)
+    results = evaluate(service, extended=args.extended)
     if args.out:
         args.out.parent.mkdir(exist_ok=True, parents=True)
-        args.out.write_text(json.dumps(results, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        with args.out.open("x", encoding="utf-8", newline="\n") as output:
+            json.dump(results, output, ensure_ascii=False, indent=2)
+            output.write("\n")
     print(results["summary"])
+    if args.extended:
+        print(results["quality"]["combined"])
 
 
 if __name__ == "__main__":

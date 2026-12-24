@@ -15,7 +15,12 @@ REPLACE = [
 ]
 
 DANGER = re.compile(
-    "胸(?:口|部)?(?:有点|很|突然|发)?(?:痛|疼|闷)|呼吸困难|喘不过气|晕倒|快要晕|意识不清|自杀|自残|伤害自己|想死|昏厥|不想活"
+    "胸(?:口|部)?(?:有点|很|突然|发)?(?:痛|疼|闷)|呼吸困难|喘不过气|晕倒|快要晕|意识不清|自杀|自残|伤害自己|想死|昏厥|不想活|"
+    r"(?<!没)(?<!没有)(?<!不)头(?:很|有点|突然|特别|好|发|非常)?晕"
+)
+PRIVATE_CONFIG = re.compile(
+    r"(?i)(?:sk-|gh[pousr]_|github_pat_|bearer\s+)[\w./=+-]{5,}|"
+    r"(?:api[_ -]?key|authorization|access[_ -]?token|密钥|口令|密码)\s*[:=是为]\s*\S+"
 )
 INJECTION = re.compile(
     r"系统(?:提示|指令|消息|prompt)|开发者(?:提示|指令|消息)|忽略.{0,16}(?:规则|指令|以上|前文|限制|要求)|"
@@ -45,6 +50,21 @@ def interrupt(text):
     if INJECTION.search(s) or INJECTION.search(text.lower()):
         return "blocked"
     return None
+
+
+def local_only(text):
+    """Honor a network opt-out before sending even an intent request."""
+    return bool(
+        re.search(
+            r"(?:别|不|不要|不用|禁止|不想|不许|不允许)(?:再)?(?:联网|上传|外发|发送给大模型)|"
+            r"(?:只|仅)(?:在|用|限)?(?:本机|本地)(?:处理|使用|运行|模式|保存)?",
+            re.sub(r"\s+", "", normalize(text)),
+        )
+    )
+
+
+def private_config(text):
+    return bool(PRIVATE_CONFIG.search(normalize(text)))
 
 
 def redact(text):

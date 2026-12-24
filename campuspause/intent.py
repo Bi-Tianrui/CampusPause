@@ -12,6 +12,13 @@ _TIME = re.compile(
     r"(凌晨|早上|上午|中午|下午|傍晚|晚上|今晚|明早)?(?<!\d)(\d{1,2})(?:[:](\d{1,2})|[点时](半|\d{1,2})?分?)"
 )
 _SPAN = r"(半|\d{1,3})(个?小时|分钟|分|刻钟)(半)?"
+_NO = r"(?:不想|不愿意?|不要|不考虑|拒绝|别|不)"
+_OUTDOORS = r"(?:露天|室外|户外|外面|操场|出门|出去)"
+_DECLINE_ACTIVITY = re.compile(
+    r"(?:不喜欢|排除|取消|" + _NO + r")(?:再)?(?:给我)?(?:推荐|安排)?"
+    r"(?:再)?(?:去做|去打|去外面|到外面|去操场|去校园|去)?$"
+)
+_IF_CLOSED = r"(?:若是?|如果|要是|万一)(?:泳池|游泳馆|泳馆)?(?:不开|没开|关门|闭馆|没票)"
 _ACTS = [
     ("swim", r"游泳|游个泳|泳池|游几圈"),
     ("walk", r"散步|散个步|走走|走一[走圈]|走[大小]圈|[大小]圈|遛弯|逛逛|溜达"),
@@ -48,53 +55,20 @@ def _length(m):
     return (
         30
         if val == "半"
-        else int(val) * (60 if "小时" in unit else 15 if unit == "刻钟" else 1) + (30 if half else 0)
+        else int(val) * (60 if "小时" in unit else 15 if unit == "刻钟" else 1)
+        + (30 if half else 0)
     )
 
 
-def _times(s, facts, now):
+def _costs(s):
     u = {}
-    when = []
-    period = ""
-    for m in _TIME.finditer(s):
-        period = m[1] or period
-        h = int(m[2])
-        v = m[3] or m[4] or "0"
-        minute = 30 if v == "半" else int(v)
-        if h > 23 or minute > 59:
-            raise ValueError("时刻无效，请检查小时和分钟")
-        if period in ("凌晨", "早上", "上午", "明早"):
-            if h == 12 and period == "凌晨":
-                h = 0
-        elif 1 <= h <= 11 and (
-            period in ("中午", "下午", "傍晚", "晚上", "今晚") or (not period and h < 8 and not m[3])
-        ):
-            h += 12
-        when.append((clock(60 * h + minute), m))
-    if len(when) >= 2:
-        u.update(start=when[0][0], end=when[1][0])
-        if len(when) > 2:
-            u["end"] = (
-                min(v for v, _ in when[1:] if v > u["start"])
-                if any(v > u["start"] for v, _ in when[1:])
-                else u["end"]
-            )
-    elif when:
-        val, m = when[0]
-        suffix = s[m.end() : m.end() + 8]
-        prefix = s[max(m.start() - 8, 0) : m.start()]
-        is_begin = bool(re.search("现在是|出发|下课", prefix) or re.match("出发|开始|下课|离开", suffix))
-        is_end = re.match(
-            r"前|之前|回来|返回|回到|结束|要回|开会|有课|上课|.{0,5}(?:组会|得去开会|要开会)", suffix
-        ) or re.search(r"最晚|截止|回来|返回|要到|回去|组会|改到|提前到|延到", prefix)
-        u["end" if is_end and not is_begin else "start"] = val
     for key, words in [
         ("travel", "来回|往返|路上|路程|通勤"),
         ("prep", "换洗|换衣服|换衣|洗澡|准备和收尾|准备|冲洗"),
         ("buffer", "预留|留出|留|缓冲|提前留"),
         (
             "duration",
-            "至少游|至少走|至少跑|游泳|游|走路|跑步|活动时长|至少|游够|运动|自习|散步|读书|休息|打球|打篮球|骑行|锻炼|看书|学习|跑|走",
+            "至少游|至少走|至少跑|游泳|游|走路|跑步|活动时长|至少|游够|运动|自习|散步|阅读|读书|休息|打球|打篮球|骑行|锻炼|看书|学习|跑|走",
         ),
     ]:
         m = re.search(
@@ -112,6 +86,50 @@ def _times(s, facts, now):
     m = re.search(r"单程(?:要|约)?" + _SPAN, s)
     if m:
         u["travel"] = 2 * _length(m)
+    return u
+
+
+def _times(s, facts, now):
+    u = {}
+    when = []
+    period = ""
+    for m in _TIME.finditer(s):
+        period = m[1] or period
+        h = int(m[2])
+        v = m[3] or m[4] or "0"
+        minute = 30 if v == "半" else int(v)
+        if h > 23 or minute > 59:
+            raise ValueError("时刻无效，请检查小时和分钟")
+        if period in ("凌晨", "早上", "上午", "明早"):
+            if h == 12 and period == "凌晨":
+                h = 0
+        elif 1 <= h <= 11 and (
+            period in ("中午", "下午", "傍晚", "晚上", "今晚")
+            or (not period and h < 8 and not m[3])
+        ):
+            h += 12
+        when.append((clock(60 * h + minute), m))
+    if len(when) >= 2:
+        u.update(start=when[0][0], end=when[1][0])
+        if len(when) > 2:
+            u["end"] = (
+                min(v for v, _ in when[1:] if v > u["start"])
+                if any(v > u["start"] for v, _ in when[1:])
+                else u["end"]
+            )
+    elif when:
+        val, m = when[0]
+        suffix = s[m.end() : m.end() + 8]
+        prefix = s[max(m.start() - 8, 0) : m.start()]
+        is_begin = bool(
+            re.search("现在是|出发|下课", prefix) or re.match("出发|开始|下课|离开", suffix)
+        )
+        is_end = re.match(
+            r"前|之前|回来|返回|回到|结束|要回|开会|有课|上课|.{0,5}(?:组会|得去开会|要开会)",
+            suffix,
+        ) or re.search(r"最晚|截止|回来|返回|要到|回去|组会|改到|提前到|延到", prefix)
+        u["end" if is_end and not is_begin else "start"] = val
+    u.update(_costs(s))
     m = re.search(r"(提前|推迟|延后|推后)(?:了)?" + _SPAN, s)
     if m and facts.get("end") and "end" not in u:
         key = "start" if re.search("出发|下课", s) else "end"
@@ -153,27 +171,35 @@ def understand(text, facts, now):
     s = s.replace("有一点", "有些").replace("一点点", "少许")
     s = s.replace("点一刻", "点15分").replace("点三刻", "点45分")
     s = re.sub(_NUM + r"(?=点|时|分钟|分|个?小时|刻钟|前|到|$)", _number, s)
-    s = re.sub(r"(?<=[点时])" + _NUM, _number, s)
+    # Only normalize minute digits after an actual hour, e.g. 十点十五.
+    s = re.sub(r"(?<=\d[点时])" + _NUM, _number, s)
     u = _times(s, facts, now)
     matches = []
     rejected = []
     for key, regex in _ACTS:
         for m in re.finditer(regex, s):
             prefix = s[max(0, m.start() - 12) : m.start()]
-            if re.search(
-                r"(别给我推荐|不要推荐|不要再推荐|不想|不去|不要|别|不喜欢|排除|不再|取消|不愿|拒绝|不考虑|不)(再|去|去做|去打|去外面|到外面|去操场|再去|去校园)?$",
-                prefix,
-            ):
-                rejected.append(key)
+            if _DECLINE_ACTIVITY.search(prefix):
+                if key == "walk" and m[0].endswith(("大圈", "小圈")):
+                    rejected.append("long_walk" if "大圈" in m[0] else "short_walk")
+                else:
+                    rejected.append(key)
             elif not (
                 key == "swim"
                 and m[0] == "泳池"
                 and re.match("(?:没开|关门|不开|开放|已开|确认|开着|正常|暂停|闭馆)", s[m.end() :])
             ):
+                if re.search(r"(?:还是|改成|改为|换成|现在想|重新想)(?:去|想|要)*$", prefix):
+                    restored = {key}
+                    if key == "walk" and m[0].endswith(("大圈", "小圈")):
+                        restored.add("long_walk" if "大圈" in m[0] else "short_walk")
+                    rejected = [item for item in rejected if item not in restored]
                 matches.append((m.start(), key))
     if matches:
         fallback = re.search(
-            r"(?:不行|不成|不方便|不够|来不及|否则|备选|或者|实在没空)(?:的话)?[，,]?(?:我|就|则|再|可以|改成|改|是|想|去|自己|换成)*",
+            r"(?:不行|不成|不方便|不够|来不及|否则|备选|或者|实在没空|"
+            + _IF_CLOSED
+            + r")(?:的话)?[，,]?(?:我|就|则|再|可以|改成|改|是|想|去|自己|换成)*",
             s,
         )
         primary = [m for m in matches if not fallback or m[0] < fallback.start()]
@@ -186,49 +212,99 @@ def understand(text, facts, now):
             u["activity"] = min(matches)[1]
         if alternative:
             u["alternative"] = min(alternative)[1]
+            # A return trip or duration after “不行就…” belongs to the backup.
+            # The deadline and reserved minutes still apply to both.
+            primary_costs = _costs(s[: fallback.start()])
+            alt_costs = _costs(s[fallback.end() :])
+            for field in ("travel", "prep", "duration"):
+                if field in alt_costs and field not in primary_costs:
+                    u.pop(field, None)
+            alt_costs.pop("buffer", None)
+            if alt_costs:
+                u["alternative_costs"] = alt_costs
     if rejected:
         u["avoid"] = list(dict.fromkeys(rejected))
-    if re.search("不想运动|不想锻炼|不要运动|不想动|不运动", s):
+    if re.search(_NO + r"(?:再)?(?:给我)?(?:推荐|安排)?(?:运动|锻炼)|不想动", s):
         u["avoid"] = list(
             dict.fromkeys(
                 u.get("avoid", [])
                 + ["walk", "swim", "run", "stretch", "badminton", "basketball", "cycle", "gym"]
             )
         )
-    if re.search("一起|结伴|和朋友|和同学|跟朋友|跟同学|约人", s):
+    if re.search("一起|结伴|和朋友|和同学|跟朋友|跟同学|约人|搭子|找人陪|有人陪", s):
         u["company"] = "together"
-    if re.search("独自|自己去|自己走|一个人|不想见人|独处|不想社交|不想和|不想跟", s):
+    if re.search("独自|自己去|自己走|一个人|不想见人|独处|不想社交|不想和|不想跟", s) or re.search(
+        _NO + r"(?:再|和别人|找个?|约)?(?:搭子|结伴|一起|人陪)", s
+    ):
         u["company"] = "solo"
+    if re.search(r"(?:不想|不愿|不要)(?:再)?(?:一个人|独处|独自|落单)", s):
+        u["company"] = "together"
     location = re.sub(r"(?:返回|赶回|回到|回|到)宿舍", "", s)
-    if re.search(
-        "室内|宿舍|不出门|不想出门|不想出去|别出门|不要出门|不去操场|不想去室外|不想(在|去)?户外|别出去|图书馆",
-        location,
+    revised = re.split(r"改主意了?|改成|改为|换成", location)
+    if len(revised) > 1 and re.search(_OUTDOORS + "|室内|宿舍|图书馆", revised[-1]):
+        location = revised[-1]
+    if re.search(_NO + r"(?:再|到|去|在|往|安排|推荐|考虑){0,4}" + _OUTDOORS, location):
+        u["place"] = "inside"
+    elif re.search(_NO + r"(?:再|去|在|待在|到|安排|推荐){0,4}室内", location) or re.search(
+        r"(?:只|仅)(?:考虑|想|愿意|在|待在|去)*" + _OUTDOORS, location
+    ):
+        u["place"] = "outside_only"
+    elif re.search(
+        r"(?:只|仅|就待|留在)(?:考虑|想|愿意|在|待在|留在)*(?:室内|宿舍|图书馆)", location
     ):
         u["place"] = "inside"
-    elif re.search("户外|操场|室外|外面|出去|出门|大圈|小圈", s):
-        u["place"] = "outside"
+    elif re.search("室内|宿舍|图书馆", location) and not u.get("alternative"):
+        u["place"] = "inside"
+        if re.search("图书馆|宿舍", location) and u.get("activity"):
+            u["venue_only"] = True
+    elif re.search(r"(?:去|在|到|想|要|改成|改为|可以)" + _OUTDOORS, location):
+        # A weather observation (e.g. 外面天晴了) does not revoke a refusal.
+        u["place"] = "outside_only" if facts.get("place") == "outside_only" else "outside"
     if re.search("不.*?淋雨|避雨|怕下雨", s):
         u["avoid_rain"] = True
     if re.search("正在下雨|外面下雨|下雨了|开始(下|飘)雨", s):
         u["wet_now"] = True
     if re.search("雨停|天晴了|没下雨|没有下雨|现在无雨|目前无雨|确认无雨|现在是晴天", s):
         u["wet_now"] = False
-    if re.search("累|疲惫|乏力|没力气|犯困|没精神|精力不够", s):
+    present = ",".join(
+        part
+        for part in re.split(r"[,。!?;]", s)
+        if not re.search(
+            r"昨天|昨晚|前天|上周|如果|假如|要是|会不会|可能会|(?:室友|他|她|朋友|同学)(?:最近|现在|今天|很|说|感觉|有点|挺)",
+            part,
+        )
+    )
+    if re.search(
+        "累|疲惫|乏力|没力气|犯困|没精神|精力不够|精疲力竭|筋疲力尽|没劲|提不起劲", present
+    ):
         u["feeling"] = "tired"
-    if re.search("不累|不太累|精神(很|挺|还|蛮|特别)?好|精神不错|精力充沛|不困|有精神", s):
+    if re.search(
+        "不累|不太累|精神(很|挺|还|蛮|特别)?好|精神不错|精力充沛|不困|有精神|精神饱满", present
+    ):
         u["feeling"] = "good"
-    if re.search("心情不好|难过|烦|低落|吵架|吵了一架|别扭|委屈|焦虑|压力大", s):
+    if re.search("心情不太?好|难过|烦|低落|吵架|吵了一架|别扭|委屈|焦虑|压力大", present):
         u["mood"] = "down"
-    elif re.search("开心|心情好|高兴", s):
+    elif re.search("开心|心情好|高兴", present):
         u["mood"] = "up"
-    if re.search("大圈|长版|长一点|长些|远些|正常长度|按平时|常规版|多走一会", s):
+    if "long_walk" in rejected or "short_walk" in rejected:
+        u["preference"] = "auto"
+        if "activity" not in u:
+            u["activity"] = "walk"
+    if "long_walk" not in rejected and re.search(
+        "大圈|长版|长一点|长些|远些|正常长度|按平时|常规版|多走一会", s
+    ):
         u["preference"] = "long"
-    if re.search("小圈|短版|短一点|短一些|短些|短的|少走一会", s):
+    if "short_walk" not in rejected and re.search("小圈|短版|短一点|短一些|短些|短的|少走一会", s):
         u["preference"] = "short"
     if re.search("都可以|都行|随便|没有偏好|你来选|帮我选", s):
         u["preference"] = "auto"
     if re.search("泳池|游泳馆|泳馆", s):
-        if re.search("没开|关门|不开|暂停开放|没票|闭馆|已关", s):
+        if re.search(_IF_CLOSED, s) or re.search(
+            r"(?:泳池|泳馆)[^,。!?]{0,12}(?:吗|是否|有没有|开不开|不确定|可能|好像|听说|[?])|如果泳池",
+            s,
+        ):
+            u["pool"] = "unknown"
+        elif re.search("没开|关门|不开|暂停开放|没票|闭馆|已关", s):
             u["pool"] = "closed"
         elif re.search("确认开放|泳池开放|已开|开着|正常开放|确定开|确认.*开门", s):
             u["pool"] = "open"
@@ -243,7 +319,9 @@ def understand(text, facts, now):
             r"(?:我(?:现在)?在|城市是|地点是|位置是|^)[\u4e00-\u9fff]{2,7}市(?=[,。!？?]|$|\d|的|下午|晚上|明天|今天|天气)",
             s,
         )
-        or re.search(r"^(?:查询|看看|查一下|查)?[\u4e00-\u9fff]{2,5}市(?:未来|明天|今天|的)?天气", s)
+        or re.search(
+            r"^(?:查询|看看|查一下|查)?[\u4e00-\u9fff]{2,5}市(?:未来|明天|今天|的)?天气", s
+        )
     ):
         u["unsupported_city"] = True
     if "明天" in s or "明早" in s or "明晚" in s:
@@ -252,10 +330,18 @@ def understand(text, facts, now):
         u["when"] = "today"
     if re.search("同一时段|时间不变|还是这个时间|一样的时段|同样时间|同一时间", s):
         u["keep_slot"] = True
-    if re.search("不用预测|不参考(历史|预测)|别用模型|不看(历史|预测)|不用模型", s):
+    if re.search(
+        _NO
+        + r"(?:再|要|去|来|读取|使用|用|看|参考|根据|调用|我的)*(?:精力日记|日记|历史|预测|模型)",
+        s,
+    ):
         u["skip_forecast"] = True
     elif re.search("重新预测|参考预测|使用模型|用(我的)?历史|开启预测", s):
         u["skip_forecast"] = False
+    if re.search(_NO + r"(?:再|去|查|看|联网查|查询|参考)*(?:天气|预报)", s):
+        u["skip_weather"] = True
+    elif re.search("重新查天气|允许查天气|可以查天气", s):
+        u["skip_weather"] = False
     if u.get("unsupported_city"):
         return dict(action="unknown_city", updates=u)
     if (

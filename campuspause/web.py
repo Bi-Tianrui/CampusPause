@@ -21,6 +21,8 @@ STATIC = {
     "/scenes.js": ("scenes.js", "text/javascript"),
     "/icon.svg": ("icon.svg", "image/svg+xml"),
     "/study.json": ("study.json", "application/json"),
+    "/examples/online_v2.json": (ROOT / "examples" / "online_v2.json", "application/json"),
+    "/examples/offline_v2.json": (ROOT / "examples" / "offline_v2.json", "application/json"),
     "/examples/online.json": (ROOT / "examples" / "online.json", "application/json"),
     "/examples/offline.json": (ROOT / "examples" / "offline.json", "application/json"),
     "/examples/retest.json": (ROOT / "examples" / "retest.json", "application/json"),
@@ -51,9 +53,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def respond(self, status, body, content_type="application/json", *, cookie=None):
         if isinstance(body, dict):
-            body = json.dumps(body, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode(
-                "utf8"
-            )
+            body = json.dumps(
+                body, ensure_ascii=False, allow_nan=False, separators=(",", ":")
+            ).encode("utf8")
         self.send_response(status)
         self.send_header("Content-Type", content_type + "; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
@@ -91,7 +93,9 @@ class Handler(BaseHTTPRequestHandler):
             fresh = owner is None
             owner = owner or secrets.token_hex(24)
             view = self.server.app.read(owner, space)
-            cookie = self.name + "=" + owner + "; Path=/; HttpOnly; SameSite=Strict" if fresh else None
+            cookie = (
+                self.name + "=" + owner + "; Path=/; HttpOnly; SameSite=Strict" if fresh else None
+            )
             return self.respond(200, view, cookie=cookie)
         if path not in ("/api/change", "/api/compare"):
             return self.respond(404, dict(error="接口不存在"))

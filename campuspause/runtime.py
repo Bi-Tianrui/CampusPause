@@ -72,7 +72,7 @@ def _forward(x, weights, offset):
     return _sigmoid(x[0] + offset)
 
 
-def forecast(diary, day, mode="light", *, folder=MODELS, backend="python"):
+def forecast(diary, day, mode="light", *, folder=MODELS, backend="python", explain=False):
     """Single-user diary, with yesterday separate from both reference windows."""
     d = day_value(day)
     rows = validate_diary(diary)
@@ -91,46 +91,12 @@ def forecast(diary, day, mode="light", *, folder=MODELS, backend="python"):
     if backend == "torch":
         from energy.refine.forecast import predict
 
-        value = predict(diary, day, mode, folder=folder)
-        return dict(
-            day=day,
-            mode=mode,
-            model=name,
-            probability=value["probability"],
-            threshold=threshold,
-            observations=value["observations"],
-            short_first=value["at_or_above_threshold"],
-            prior=prior,
-            fallback=fallback,
-            backend=backend,
-        )
-    if backend != "python":
+        p = predict(diary, day, mode, folder=folder)["probability"]
+    elif backend == "python":
+        p = _portable(last, model, week, prior, len(past))
+    else:
         raise ValueError("未知推断后端")
-    offset = math.log(prior / (1 - prior))
-    avg = sum(week) / len(week) if week else None
-    feats = dict(
-        last,
-        q4_mean=avg,
-        q4_n=len(week),
-        q4_has=int(bool(week)),
-        q4_delta=last["q4"] - avg if week else None,
-        q4_low=sum(v <= 2 for v in week) / len(week) if week else None,
-        prior_logit=offset,
-        prior_coverage=len(past) / 28,
-    )
-    if mode == "full":
-        for col in BINS:
-            feats.update({f"{col}_bin{v}": int(last[col] == v) for v in range(1, 7)})
-    s = prep["scaler"]
-    x = [
-        0.0 if feats[k] is None else (feats[k] - a) / b
-        for k, a, b in zip(s["columns"], s["center"], s["scale"])
-    ]
-    raw = sum(_forward(x, state, offset) for state in model["states"]) / 3
-    cal = model["calibration"]
-    raw = max(1e-6, min(raw, 1 - 1e-6))
-    p = _sigmoid(cal["a"] * math.log(raw / (1 - raw)) + cal["b"])
-    return dict(
+    result = dict(
         day=day,
         mode=mode,
         model=name,
@@ -142,3 +108,42 @@ def forecast(diary, day, mode="light", *, folder=MODELS, backend="python"):
         fallback=fallback,
         backend=backend,
     )
+    if explain:
+        # Reuse the verified portable weights and baseline. Change only yesterday.
+        result["sensitivity"] = {
+            k: {
+                label: _portable({**last, k: last[k] + step}, model, week, prior, len(past))
+                for label, step in (("lower", -1), ("higher", 1))
+                if 1 <= last[k] + step <= (6 if k in BINS else 5)
+            }
+            for k in (FIELDS if mode == "full" else ("q4",))
+        }
+    return result
+
+
+def _portable(last, model, week, prior, observations):
+    prep = model["preprocess"]
+    offset = math.log(prior / (1 - prior))
+    avg = sum(week) / len(week) if week else None
+    feats = dict(
+        last,
+        q4_mean=avg,
+        q4_n=len(week),
+        q4_has=int(bool(week)),
+        q4_delta=last["q4"] - avg if week else None,
+        q4_low=sum(v <= 2 for v in week) / len(week) if week else None,
+        prior_logit=offset,
+        prior_coverage=observations / 28,
+    )
+    if model["spec"]["group"] == "F6":
+        for col in BINS:
+            feats.update({f"{col}_bin{v}": int(last[col] == v) for v in range(1, 7)})
+    s = prep["scaler"]
+    x = [
+        0.0 if feats[k] is None else (feats[k] - a) / b
+        for k, a, b in zip(s["columns"], s["center"], s["scale"])
+    ]
+    raw = sum(_forward(x, state, offset) for state in model["states"]) / 3
+    cal = model["calibration"]
+    raw = max(1e-6, min(raw, 1 - 1e-6))
+    return _sigmoid(cal["a"] * math.log(raw / (1 - raw)) + cal["b"])

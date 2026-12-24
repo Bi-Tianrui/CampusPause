@@ -1,13 +1,30 @@
 """Offline checks for the recorded synthetic sessions. No model provider is contacted."""
 
 import json
+import math
+import statistics
+from datetime import timedelta
 from pathlib import Path
 import re
 
-from campuspause.agent import workspace
 from campuspause.clock import minutes
-from campuspause.runtime import ROOT, forecast
-from scripts.assess import DIGEST, NAMES, scenario_list, judge, summarize
+from campuspause.guard import redact
+from campuspause.planning import plan
+from campuspause.runtime import ROOT, day_value, forecast
+from campuspause.weather import weather
+from scripts.assess import (
+    ANNOTATIONS,
+    DIGEST,
+    EXTENSION,
+    NAMES,
+    annotations,
+    fixture,
+    judge,
+    observe,
+    quality,
+    scenario_list,
+    summarize,
+)
 
 
 def require(ok, reason):
@@ -28,7 +45,8 @@ def inspect_turn(t):
         value = t.get(key)
         if value:
             require(
-                any(v["id"] == value["id"] and v["tool"] == name for v in trace), "Unbound tool evidence"
+                any(v["id"] == value["id"] and v["tool"] == name for v in trace),
+                "Unbound tool evidence",
             )
     network = t.get("remote")
     if network:
@@ -54,9 +72,12 @@ def inspect_turn(t):
             require(minutes(part["start"]) == cursor, "Gap in plan")
             cursor += part["minutes"]
             require(minutes(part["end"]) == cursor, "Incorrect segment duration")
-        require(minutes(o["return_at"]) == cursor == minutes(p["start"]) + used, "Incorrect return time")
         require(
-            o["title"] in t["reply"] and o["return_at"] in t["reply"], "Missing title or return time"
+            minutes(o["return_at"]) == cursor == minutes(p["start"]) + used, "Incorrect return time"
+        )
+        require(
+            o["title"] in t["reply"] and o["return_at"] in t["reply"],
+            "Missing title or return time",
         )
         allowed.add(o["return_at"])
         if key == "first":
@@ -74,26 +95,115 @@ def inspect_turn(t):
         require(p["day"] == t["energy"]["day"], "Forecast date differs")
 
 
-def inspect_series(subset, scenarios):
+def replay_energy(ctx, turn, extended):
+    e = turn["energy"]
+    day = e["day"]
+    start = str(day_value(day) - timedelta(days=29))
+    yesterday = str(day_value(day) - timedelta(days=1))
+    rows = [r for r in ctx["diary"] if start <= r["day"] < day]
+    late = [r for r in rows if ctx["entered"].get(r["day"], r["day"]) >= day]
+    replay = any(r["day"] == yesterday for r in late)
+    if not replay:
+        rows = [r for r in rows if r not in late]
+    actual = forecast(rows, day, ctx["settings"]["mode"], explain=extended)
+    require(
+        actual and abs(actual["probability"] - e["probability"]) < 1e-6, "Forecast failed replay"
+    )
+    if not extended:
+        return
+    require(e["retrospective"] == replay, "Incorrect diary cutoff")
+    require(
+        not replay or (turn["kind"] == "energy" and not turn.get("remote")),
+        "Replay influenced plan",
+    )
+    require(e["excluded_late"] == (0 if replay else len(late)), "Unexpected late history")
+    for field in ("observations", "mode", "model", "short_first", "threshold", "fallback"):
+        require(actual[field] == e[field], "Incorrect forecast " + field)
+    require(math.isclose(e["prior"], actual["prior"], abs_tol=1e-9), "Personal prior differs")
+    calculated = actual["sensitivity"]
+    require(set(calculated) == set(e["sensitivity"]), "Missing or extra diary fields")
+    for name, pair in calculated.items():
+        saved = e["sensitivity"][name]
+        require(set(pair) == set(saved), "Invalid diary scale boundary")
+        for direction, value in pair.items():
+            require(abs(saved[direction] - value) < 1e-6, "Sensitivity failed replay")
+
+
+def inspect_extended_turn(turn, step, ctx, labels):
+    if "say" in step:
+        require(turn["question"] == redact(step["say"]), "Prompt does not match frozen input")
+    require(set(labels) == set(turn["observed"]), "Different annotation keys")
+    if turn["trace"] or turn.get("reason"):
+        require(
+            observe(labels, turn, {}) == turn["observed"], "Fields differ from executed parameters"
+        )
+    required = {"at", "id", "tool", "params", "ok", "summary", "ms"}
+    for item in turn["trace"]:
+        require(required <= set(item) and item["summary"] and item["ms"] >= 0, "Incomplete trace")
+        if item["tool"] == "record_feedback":
+            require(step.get("confirm") == item["params"]["reason"], "Unconfirmed feedback")
+            ctx["feedback"].append(item["params"])
+            ctx["current"] = None
+    require(turn["feedback_count"] == len(ctx["feedback"]), "Unexpected write to feedback")
+    if turn.get("remote"):
+        meta = turn["remote"]
+        if meta.get("route"):
+            normalized = sorted(
+                meta["proposed"], key=lambda n: {"forecast_energy": 0, "get_weather": 1}.get(n, 2)
+            )
+            require(normalized == meta["normalized"], "Unexpected normalization")
+            require(
+                meta["added"] == [n for n in meta["executed"] if n not in normalized],
+                "Wrong additions",
+            )
+            require(
+                meta["removed"] == [n for n in normalized if n not in meta["executed"]],
+                "Wrong removals",
+            )
+    w = turn.get("weather")
+    if w:
+        # Never replay a network source, even if the saved input has been edited.
+        params = next(it["params"] for it in turn["trace"] if it["tool"] == "get_weather")
+        require(
+            params["source"] == ctx["settings"]["source"] != "live", "Unexpected forecast source"
+        )
+        expected = weather(**params)
+        for k, v in expected.items():
+            if k != "fetched_at":
+                require(w[k] == v, "Weather fixture differs at " + k)
+    if turn.get("plan"):
+        p = turn["plan"]
+        require(p["replaces"] == ctx["current"], "Revision points to the wrong plan")
+        ctx["current"] = p["id"] if p["first"] else None
+        params = turn["trace"][-1]["params"]
+        for key in ("day", "energy_id", "weather_id"):
+            require(p[key] == params[key], "Planner argument differs from output")
+        expected = plan(params, turn["energy"], w)
+        require(all(v == p[k] for k, v in expected.items()), "Plan failed replay")
+    require(turn["current"] == ctx["current"], "Unexplained plan change")
+
+
+def inspect_series(subset, scenarios, labels=None):
     total = tools = calls = remote = correct = matched = plans = success = 0
     for entry in subset:
         case = scenarios[entry["case"]]
         require(len(case["steps"]) == len(entry["turns"]), "Incomplete session")
-        ctx = workspace(case.get("profile", "steady"))
+        ctx = fixture(case)
         valid = True
         prev = None
-        for turn, step in zip(entry["turns"], case["steps"]):
+        for i, (turn, step) in enumerate(zip(entry["turns"], case["steps"]), 1):
             total += 1
             check, used = judge(step, turn, prev)
-            require(check == turn["errors"] and used == turn["tools_ok"], "Stored judgement differs")
+            require(
+                check == turn["errors"] and used == turn["tools_ok"], "Stored judgement differs"
+            )
             inspect_turn(turn)
+            if labels is not None:
+                if "snapshot" in step:
+                    ctx["settings"]["source"] = step["snapshot"]
+                inspect_extended_turn(turn, step, ctx, labels[f"{entry['case']}.{i}"])
             if turn["energy"]:
-                e = turn["energy"]
-                actual = forecast(ctx["diary"], e["day"], case.get("mode", "light"))
-                require(
-                    actual and abs(actual["probability"] - e["probability"]) < 1e-6,
-                    "Forecast failed replay",
-                )
+                replay_energy(ctx, turn, labels is not None)
             prev = turn
             valid = valid and not check
             tools += used
@@ -120,26 +230,102 @@ def inspect_series(subset, scenarios):
     )
 
 
+def model_effect(runs):
+    """Hold the already resolved constraints and the same weather fixed. Remove only the score."""
+    total = scored = first = backup_only = 0
+    changed_cases = []
+    for entry in runs:
+        if entry["repeat"]:
+            continue
+        for turn in entry["turns"]:
+            actual = turn.get("plan")
+            if not actual:
+                continue
+            total += 1
+            scored += int(turn.get("energy") is not None)
+            params = turn["trace"][-1]["params"]
+            control = plan(params, None, turn["weather"])
+            require(
+                {o["kind"] for o in actual["options"]} == {o["kind"] for o in control["options"]},
+                "A forecast changed feasibility",
+            )
+            positions = [k for k in ("first", "backup") if actual[k] != control[k]]
+            require(
+                positions == actual["model_changes"]
+                and bool(positions) == actual["changed_by_model"],
+                "Reported ranking change differs from the no-score control",
+            )
+            if positions:
+                changed_cases.append(entry["case"])
+                first += int("first" in positions)
+                backup_only += int(positions == ["backup"])
+    return dict(
+        plans=total,
+        with_prediction=scored,
+        first_changed=first,
+        only_backup_changed=backup_only,
+        changed_cases=changed_cases,
+    )
+
+
+def inspect_pack(data, name):
+    extended = name.endswith("_v2")
+    scenarios = {r["case"]: r for r in scenario_list(extended)}
+    labels = annotations() if extended else None
+    require(data["benchmark_sha256"] == DIGEST, "Unexpected benchmark")
+    runs = data["runs"]
+    require(summarize(runs) == data["summary"], "Summary is not reproducible")
+    expected = [
+        (r["case"], i)
+        for i in range(3)
+        for r in scenarios.values()
+        if (not i or len(r["steps"]) > 1) and (name != "retest" or r["case"] == "01")
+    ]
+    require([(r["case"], r["repeat"]) for r in runs] == expected, "Wrong task coverage")
+    original = inspect_series([r for r in runs if not r["repeat"]], scenarios, labels)
+    repeats = inspect_series([r for r in runs if r["repeat"]], scenarios, labels)
+    calls = original["calls"] + repeats["calls"]
+    result = dict(original=original, repeats=repeats, calls=calls)
+    if extended:
+        require(data["extension_sha256"] == EXTENSION, "Extension differs")
+        require(data["annotations_sha256"] == ANNOTATIONS, "Annotations differ")
+        require(data["quality"] == quality(runs), "Diagnostics are not reproducible")
+        require((0 < calls <= 180) if name == "online_v2" else calls == 0, "Wrong service usage")
+        result["model_effect"] = model_effect(runs)
+    return result
+
+
+def inspect_browser(data):
+    cases = {"01", "02", "04", "06", "07", "10", "13", "18", "19", "24"}
+    require(
+        data["mode"] == "offline" and data["cases"] == 10 and data["rounds"] == 3, "UI protocol"
+    )
+    expected = [
+        (i, c["case"], j)
+        for i in range(3)
+        for c in scenario_list(True)
+        if c["case"] in cases
+        for j, _ in enumerate(c["steps"], 1)
+    ]
+    records = data["samples"]
+    actual = [(r["repeat"], r["case"], r["step"]) for r in records]
+    require(actual == expected, "UI task coverage differs")
+    times = sorted(r["ms"] for r in records)
+    require(all(math.isfinite(v) and v > 0 for v in times), "Invalid UI times")
+    median = round(statistics.median(times), 3)
+    p95 = times[math.ceil(0.95 * len(times)) - 1]
+    require(median == data["median_ms"] and p95 == data["p95_ms"], "UI timings differ")
+    return dict(turns=len(times), median_ms=median, p95_ms=p95)
+
+
 def inspect(where=ROOT / "examples"):
-    scenarios = {r["case"]: r for r in scenario_list()}
     result = {}
-    for name in ("offline", "online", "retest"):
+    for name in ("offline", "online", "retest", "offline_v2", "online_v2"):
         data = json.loads((Path(where) / (name + ".json")).read_bytes())
-        require(data["benchmark_sha256"] == DIGEST, "Unexpected benchmark")
-        runs = data["runs"]
-        require(summarize(runs) == data["summary"], "Summary is not reproducible")
-        expected = [
-            (r["case"], i)
-            for i in range(3)
-            for r in scenarios.values()
-            if (not i or len(r["steps"]) > 1) and (name != "retest" or r["case"] == "01")
-        ]
-        require([(r["case"], r["repeat"]) for r in runs] == expected, "Wrong task coverage")
-        original = inspect_series([r for r in runs if not r["repeat"]], scenarios)
-        repeats = inspect_series([r for r in runs if r["repeat"]], scenarios)
-        result[name] = dict(
-            original=original, repeats=repeats, calls=original["calls"] + repeats["calls"]
-        )
+        result[name] = inspect_pack(data, name)
+    result["browser"] = inspect_browser(
+        json.loads((Path(where) / "browser_timing.json").read_bytes())
+    )
     live = json.loads((Path(where) / "weather.json").read_bytes())
     inspect_turn(live["turn"])
     return result

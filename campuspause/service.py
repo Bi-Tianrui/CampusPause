@@ -22,6 +22,7 @@ EXAMPLES = {
         "17:00 下课，18:40 前要回来。想去游泳，泳池确认开放，往返 20 分钟，换洗 30 分钟，至少游 40 分钟。来不及就散步。",
     ),
     "walk": ("low", "full", "clear", "下午五点到六点有空，想去校园走一圈，帮我选条路线。"),
+    "reading": ("low", "full", "clear", "17:00 到 18:00 想在图书馆阅读，预留 10 分钟。"),
     "rain": ("steady", "light", "rain", "16:00 到 17:00，想去操场走走，不想淋雨。"),
     "study": (
         "steady",
@@ -40,7 +41,7 @@ OPTIONS = {
 CHOICES = {
     "activity": ACTIVITIES,
     "company": ("any", "solo", "together"),
-    "place": ("any", "inside", "outside"),
+    "place": ("any", "inside", "outside", "outside_only"),
     "preference": ("auto", "short", "long"),
     "pool": ("unknown", "open", "closed"),
     "feeling": ("unknown", "good", "tired"),
@@ -114,6 +115,9 @@ class Service:
             raise ValueError("找不到这个示例")
         profile, mode, source, question = EXAMPLES[name]
         ctx = workspace(profile)
+        if name == "reading":
+            # Deliberately near the display threshold so both outcomes can be inspected.
+            ctx["diary"][0].update(q4=3, q5=3)
         ctx.update(example=name, remember=False)
         ctx["settings"].update(mode=mode, source=source)
         self.bot.send(ctx, question)

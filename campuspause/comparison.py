@@ -14,8 +14,11 @@ def control_table():
 
 
 def compare(inputs):
-    if not isinstance(inputs, dict) or set(inputs) != {"profile", *FIELDS}:
+    if not isinstance(inputs, dict) or set(inputs) - {"activity"} != {"profile", *FIELDS}:
         raise ValueError("请完整填入虚构的六项记录")
+    activity = inputs.get("activity", "walk")
+    if activity not in ("walk", "study", "read"):
+        raise ValueError("对照仅支持散步、自习或阅读")
     profile = inputs["profile"]
     if profile not in ("low", "steady"):
         raise ValueError("只能使用固定示例")
@@ -34,7 +37,7 @@ def compare(inputs):
         three=control_table()["cases"][key],
         full=forecast(rows, day, "full")["probability"],
     )
-    base = dict(start="17:00", end="18:00", activity="walk")
+    base = dict(start="17:00", end="18:00", activity=activity)
     result = {"q4": [r["q4"] for r in reversed(rows)]}
     for mode, p in probabilities.items():
         energy = dict(short_first=p >= 0.4, probability=p) if p is not None else None
@@ -45,7 +48,8 @@ def compare(inputs):
                 facts["feeling"] = "good"
             elif scenario == "tired":
                 facts["feeling"] = "tired"
-            plans[scenario] = plan(facts, energy, dict(wet=scenario == "wet"))["first"]
+            sky = dict(wet=scenario == "wet") if activity == "walk" else None
+            plans[scenario] = plan(facts, energy, sky)["first"]
         result[mode] = dict(
             p=round(p, 8) if p is not None else None,
             returns={s: r["return_at"] for s, r in plans.items()},

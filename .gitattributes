@@ -3,4 +3,6 @@
 *.png binary
 models/energy/*.json -text
 checks/scenarios.json -text
+checks/extension.json -text
+checks/annotations.json -text
 results/**/*.csv -text

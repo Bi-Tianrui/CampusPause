@@ -2,6 +2,26 @@ import unittest
 
 
 class Comparison(unittest.TestCase):
+    def test_fixed_history_can_explain_indoor_variants_without_weather_changing_the_score(self):
+        from campuspause.comparison import compare
+
+        seed = dict(profile="low", q4=3, q2=2, q3=3, q5=3, q6_7=2, q6_6=3)
+        walk = compare(seed)
+        for activity in ("study", "read"):
+            same = compare(dict(seed, activity=activity))
+            self.assertEqual(same["full"]["p"], walk["full"]["p"])
+            self.assertEqual(same["off"]["first"], activity)
+            self.assertEqual(same["light"]["first"], activity)
+            self.assertEqual(same["full"]["first"], "short_" + activity)
+            self.assertEqual(same["full"]["wet"], same["full"]["first"])
+            self.assertEqual(same["full"]["override"], activity)
+            changed = compare(dict(seed, activity=activity, q5=4))
+            self.assertEqual(changed["light"], same["light"])
+            self.assertEqual(changed["full"]["first"], activity)
+            self.assertAlmostEqual(changed["full"]["p"], 0.3859, places=4)
+        with self.assertRaises(ValueError):
+            compare(dict(seed, activity="custom"))
+
     def test_predictions_react_only_to_allowed_fields_and_scoring_can_be_overridden(self):
         from campuspause.comparison import compare
 
@@ -20,7 +40,13 @@ class Comparison(unittest.TestCase):
         self.assertEqual(strong["light"]["override"], "long_walk")
         self.assertEqual(strong["full"]["wet"], "stretch")
         self.assertEqual(strong["full"]["returns"]["wet"], "17:10")
-        for changed in [{"pid": "bad"}, {"profile": "personal"}, {"q4": True}, {"q5": 6}, {"q6_7": "a"}]:
+        for changed in [
+            {"pid": "bad"},
+            {"profile": "personal"},
+            {"q4": True},
+            {"q5": 6},
+            {"q6_7": "a"},
+        ]:
             with self.assertRaises(ValueError):
                 compare(dict(f, **changed))
 

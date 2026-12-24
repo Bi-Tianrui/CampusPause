@@ -5,10 +5,10 @@ import secrets
 from time import perf_counter
 
 from .clock import local_now, stamp, minutes, clock
-from .guard import redact, interrupt
+from .guard import redact, interrupt, local_only, private_config
 from .intent import understand
 from .notes import extract_draft
-from .planning import plan, INSIDE, CATALOG
+from .planning import plan, needs_weather, family, CATALOG
 from .runtime import MODELS, day_value, forecast
 from .weather import weather
 
@@ -51,7 +51,10 @@ def workspace(profile="steady", *, day=None):
         diary=history,
         entered={},
         settings=dict(
-            mode="light" if demo else "off", source="clear" if demo else "off", online=False, city="上海"
+            mode="light" if demo else "off",
+            source="clear" if demo else "off",
+            online=False,
+            city="上海",
         ),
         facts={},
         feedback=[],
@@ -63,6 +66,11 @@ def workspace(profile="steady", *, day=None):
 def merge(facts, updates):
     changes = dict(updates)
     merged = facts.copy()
+    if merged.get("venue_only") and any(k in changes for k in ("place", "activity", "alternative")):
+        merged.pop("venue_only", None)
+        merged.pop("place", None)
+    if merged.get("place") == "inside" and not merged.get("venue_only"):
+        changes.pop("venue_only", None)
     keep_slot = changes.pop("keep_slot", False)
     if changes.get("when") and changes["when"] != facts.get("when", "today") and not keep_slot:
         for key in ("start", "end", "span"):
@@ -75,10 +83,21 @@ def merge(facts, updates):
     if "activity" in changes and changes["activity"] != merged.get("activity"):
         for key in ("travel", "prep", "duration", "preference", "custom_title", "alternative"):
             merged.pop(key, None)
+    if not merged.get("alternative") or changes.get(
+        "alternative", merged.get("alternative")
+    ) != merged.get("alternative"):
+        merged.pop("alternative_costs", None)
     if "start" in changes and "span" not in changes:
         merged.pop("span", None)
-    avoid = set(merged.get("avoid", [])) | set(changes.pop("avoid", []))
+    avoid = set(merged.get("avoid", []))
     avoid.discard(changes.get("activity"))
+    if changes.get("activity", merged.get("activity")) == "walk" and changes.get("preference") in (
+        "long",
+        "short",
+    ):
+        avoid.discard(changes["preference"] + "_walk")
+    # A fresh rejection wins over an earlier mention in the same utterance.
+    avoid.update(changes.pop("avoid", []))
     if avoid:
         merged["avoid"] = sorted(avoid)
     else:
@@ -96,9 +115,7 @@ def activity_message(result, composed=None):
     first, second = result["first"], result["backup"]
     lines = []
     rejected = next((x for x in result["excluded"] if x["kind"] == result["requested"]), None)
-    if rejected and (
-        not first or not (first["kind"] == "short_walk" and rejected["kind"] == "long_walk")
-    ):
+    if rejected and (not first or family(first["kind"]) != family(rejected["kind"])):
         if rejected.get("shortage"):
             lines.append(
                 f"{rejected['title']}需要 {rejected['total']} 分钟，按现在的时间还差 {rejected['shortage']} 分钟。"
@@ -106,8 +123,11 @@ def activity_message(result, composed=None):
         else:
             lines.append(rejected["reason"] + "。")
     if not first:
+        if any(x["reason"] == "只考虑室外" for x in result["excluded"]):
+            return "".join(lines) + "目前没有符合条件的室外活动。可以换个时段，或修改场地要求。"
         return (
-            "".join(lines) + "没有能按时完成的活动，先留出这段空档。可以把出发时间提前，或推迟返回时间。"
+            "".join(lines)
+            + "没有能按时完成的活动，先留出这段空档。可以把出发时间提前，或推迟返回时间。"
         )
     if composed:
         lines.append(composed)
@@ -128,9 +148,9 @@ def activity_message(result, composed=None):
         lines.append(f"\n也可以{second['title']}，预计 {second['return_at']} 返回。")
     if result["changed_by_model"]:
         if result["standard_order"][0] == first["kind"]:
-            lines.append("考虑到全天精力可能偏低，备选留了条短路线。")
+            lines.append("考虑到全天精力可能偏低，备选优先展示了短版。")
         else:
-            lines.append("按日记预测，今天可能比较累，先推荐小圈。你现在感觉怎么样？")
+            lines.append("日记预测当天的精力可能偏低，同一活动先推荐短版。你现在感觉怎么样？")
     elif result["reason"] == "diary":
         lines.append("参考了你今天的回顾，不再预测今天的精力。")
     elif result["reason"] == "preference":
@@ -169,11 +189,18 @@ class Tools:
     def energy(self, day):
         ctx = self.ctx
         mode = ctx["settings"]["mode"]
-        args = dict(day=day, mode=mode, backend=self.backend)
+        replay = self.turn["forecast_status"] == "replay"
+        start = str(day_value(day) - timedelta(days=29))
+        entered = ctx.get("entered", {})
+        history = [r for r in ctx["diary"] if start <= r["day"] < day]
+        rows = [r for r in history if replay or entered.get(r["day"], r["day"]) < day]
+        args = dict(day=day, mode=mode, backend=self.backend, replay=replay)
 
         def infer():
             try:
-                return forecast(ctx["diary"], day, mode, folder=self.folder, backend=self.backend)
+                return forecast(
+                    rows, day, mode, folder=self.folder, backend=self.backend, explain=True
+                )
             except (
                 OSError,
                 ValueError,
@@ -189,14 +216,13 @@ class Tools:
 
         value = self.call("forecast_energy", args, infer)
         if value:
-            start = str(day_value(day) - timedelta(days=29))
-            value["retrospective"] = any(
-                start <= d < day <= recorded for d, recorded in ctx.get("entered", {}).items()
-            )
+            value.update(retrospective=replay, excluded_late=len(history) - len(rows))
         self.turn["energy"] = value
         self.turn["trace"][-1]["summary"] = (
             f"{value['model']} · {value['probability']:.1%}" if value else "无评分"
         )
+        if replay and value:
+            self.turn["trace"][-1]["summary"] += " · 仅供回放"
 
     def weather(self, day, facts):
         settings = self.ctx["settings"]
@@ -212,7 +238,8 @@ class Tools:
         self.turn["weather"] = value
         self.turn["trace"][-1].update(
             summary=(
-                f"{len(value['hours'])} 小时 · " + ("有降水可能" if value["wet"] else "降水概率较低")
+                f"{len(value['hours'])} 小时 · "
+                + ("有降水可能" if value["wet"] else "降水概率较低")
                 if value["ok"]
                 else "未获取预报"
             ),
@@ -221,7 +248,9 @@ class Tools:
 
     def schedule(self, day, facts):
         energy, sky = self.turn["energy"], self.turn["weather"]
-        ids = dict(energy_id=energy["id"] if energy else None, weather_id=sky["id"] if sky else None)
+        ids = dict(
+            energy_id=energy["id"] if energy else None, weather_id=sky["id"] if sky else None
+        )
         args = dict(day=day, **facts, **ids)
         out = self.call("plan_activity", args, lambda: plan(facts, energy, sky))
         out.update(ids, day=day, replaces=self.ctx["current"])
@@ -256,8 +285,20 @@ class Assistant:
         )
         tools = Tools(ctx, turn, self.folder, self.weather_request, self.backend)
         guard = interrupt(text)
+        if private_config(text):
+            turn["question"] = "〔已隐藏含凭据的输入〕"
+            guard = guard or "credentials"
+        if local_only(text):
+            ctx["settings"].update(online=False, source="off")
+            ctx["current"] = None
+            turn["network_disabled"] = True
         draft = None if guard else extract_draft(question, ctx["day"])
-        if guard == "blocked":
+        if guard == "credentials":
+            turn.update(
+                kind="blocked",
+                reply="这段输入可能包含访问凭据，已在本机拦截。请删除敏感内容再发送。",
+            )
+        elif guard == "blocked":
             turn.update(
                 kind="blocked",
                 reply="我不能编造查询结果、转交其他人的记录或透露内部配置。可以帮你查询时段天气或重新安排自己的活动。",
@@ -281,10 +322,14 @@ class Assistant:
             )
         else:
             route = understand(question, ctx["facts"], now)
+            preview = merge(ctx["facts"], route["updates"])
+            availability = forecast_status(ctx, preview, target(ctx, preview))
             if (
                 ctx["settings"].get("online")
                 and self.provider
                 and route["action"] not in ("review", "unknown_city")
+                and not (route["action"] == "forecast_energy" and availability in ("off", "replay"))
+                and not (route["action"] == "get_weather" and preview.get("skip_weather"))
             ):
                 meta = dict(calls=0, durations_ms=[], proposed=[], issues=[])
                 turn["remote"] = meta
@@ -294,10 +339,13 @@ class Assistant:
                     previous={
                         k: v
                         for k, v in ctx["facts"].items()
-                        if k in ("start", "end", "activity", "preference", "company", "place", "when")
+                        if k
+                        in ("start", "end", "activity", "preference", "company", "place", "when")
                     },
-                    allow_forecast=eligible(ctx, ctx["facts"], target(ctx, ctx["facts"])),
-                    allow_weather=ctx["settings"]["source"] != "off",
+                    has_window=bool(preview.get("start") and preview.get("end")),
+                    allow_forecast=availability == "ready",
+                    allow_weather=ctx["settings"]["source"] != "off"
+                    and not preview.get("skip_weather"),
                 )
                 proposal = self.provider.attempt(
                     "route", meta, lambda: self.provider.route(question, context, route, meta)
@@ -310,6 +358,12 @@ class Assistant:
             self.respond(ctx, turn, tools, route, now)
             if turn.get("remote"):
                 meta["executed"] = [r["tool"] for r in turn["trace"]]
+                if meta.get("route"):
+                    suggested = meta["normalized"]
+                    meta["added"] = [k for k in meta["executed"] if k not in suggested]
+                    meta["removed"] = [k for k in suggested if k not in meta["executed"]]
+        if turn.get("network_disabled"):
+            turn["reply"] += " 已关闭该空间的在线对话和天气查询，可在设置中重新开启。"
         turn["ms"] = round((perf_counter() - began) * 1000, 2)
         ctx["turns"].append(turn)
         return turn
@@ -333,10 +387,18 @@ class Assistant:
             plan=None,
             engine="form",
         )
-        # The form replaces the schedule. Explicit dislikes and real observations survive.
-        ctx["facts"] = {
-            k: v for k, v in ctx["facts"].items() if k in ("avoid", "mood", "wet_now", "skip_forecast")
-        }
+        # Preserve consent choices and the backup's own costs when editing a time.
+        prior = ctx["facts"]
+        retained = ("avoid", "mood", "skip_forecast", "skip_weather", "city")
+        ctx["facts"] = {k: prior[k] for k in retained if k in prior}
+        if prior.get("when", "today") == facts.get("when", "today") and "wet_now" in prior:
+            ctx["facts"]["wet_now"] = prior["wet_now"]
+        if (
+            prior.get("alternative_costs")
+            and prior.get("activity") == kind
+            and prior.get("alternative") == facts.get("alternative")
+        ):
+            facts = dict(facts, alternative_costs=prior["alternative_costs"])
         self.respond(
             ctx,
             turn,
@@ -359,7 +421,11 @@ class Assistant:
         ):
             raise ValueError("请确认当前计划和反馈原因，旧计划不能修改")
         match = next(
-            (t["plan"] for t in reversed(ctx["turns"]) if t.get("plan") and t["plan"]["id"] == plan_id),
+            (
+                t["plan"]
+                for t in reversed(ctx["turns"])
+                if t.get("plan") and t["plan"]["id"] == plan_id
+            ),
             None,
         )
         if not match or not match[choice]:
@@ -387,11 +453,7 @@ class Assistant:
             if reason == "tired":
                 facts.update(feeling="tired")
             if reason in ("venue", "dislike"):
-                k = (
-                    "walk"
-                    if item["kind"].endswith("_walk") or item["kind"] == "walk_fixed"
-                    else item["kind"]
-                )
+                k = family(item["kind"])
                 facts["avoid"] = sorted(set(facts.get("avoid", [])) | {k})
                 if k == "swim" and reason == "venue":
                     facts["pool"] = "closed"
@@ -422,6 +484,12 @@ class Assistant:
     def respond(self, ctx, turn, tools, route, now):
         action = route["action"]
         u = route["updates"].copy()
+        # Respect an opt-out even when this turn only asks about one tool.
+        for key in ("skip_weather", "skip_forecast"):
+            if key in u:
+                ctx["facts"][key] = u[key]
+                if u[key] and action != "plan_activity":
+                    ctx["current"] = None
         if u.pop("another", False) and ctx["current"]:
             previous = next(
                 (
@@ -469,7 +537,9 @@ class Assistant:
                     reply="需要把「" + FEEDBACK[reason] + "」记到当前计划吗？请核对活动后确认。",
                 )
             else:
-                turn.update(kind="clarify", reply="当前没有可反馈的计划。可以告诉我新的时间或想做的事。")
+                turn.update(
+                    kind="clarify", reply="当前没有可反馈的计划。可以告诉我新的时间或想做的事。"
+                )
             return
         if action == "listen":
             if u.get("mood") == "down":
@@ -482,6 +552,11 @@ class Assistant:
             turn.update(kind="listen", reply=route.get("response", msg))
             return
         if action == "get_weather":
+            if facts.get("skip_weather"):
+                turn.update(
+                    kind="weather", reply="本次对话将跳过天气查询。说“允许查天气”可以恢复。"
+                )
+                return
             interval = dict(u)
             interval.setdefault("city", facts.get("city", ctx["settings"]["city"]))
             interval.setdefault("start", now)
@@ -490,17 +565,20 @@ class Assistant:
             if minutes(interval["end"]) <= minutes(interval["start"]):
                 turn.update(kind="clarify", reply="请给我同一天里想查的起止时间。")
                 return
-            if ctx["settings"]["source"] != "off":
+            if ctx["settings"]["source"] != "off" and not facts.get("skip_weather"):
                 tools.weather(day, interval)
             turn.update(kind="weather", reply=weather_message(turn["weather"]))
             return
         if action == "forecast_energy":
-            if eligible(ctx, facts, day):
+            turn["forecast_status"] = forecast_status(ctx, facts, day)
+            if turn["forecast_status"] in ("ready", "replay"):
                 tools.energy(day)
             turn.update(
                 kind="energy",
                 reply=(
-                    "模型未能完成推断，暂不显示分数。"
+                    "本次对话将跳过日记预测。说“使用模型”可以恢复。"
+                    if facts.get("skip_forecast")
+                    else "模型未能完成推断，暂不显示分数。"
                     if turn.get("model_failure")
                     else energy_message(turn["energy"], ctx, day)
                 ),
@@ -522,21 +600,33 @@ class Assistant:
             return
         if minutes(facts["end"]) <= minutes(facts["start"]):
             ctx["current"] = None
-            turn.update(kind="clarify", reply="返回时间要晚于出发时间。请告诉我同一天内的完整时段。")
-            return
-        if ctx["profile"] == "personal" and day == ctx["day"] and minutes(facts["start"]) < minutes(now):
-            ctx["current"] = None
             turn.update(
-                kind="clarify", reply=f"现在是 {now}，原出发时间已经过去。可以换个时间，或明确说“明天”。"
+                kind="clarify", reply="返回时间要晚于出发时间。请告诉我同一天内的完整时段。"
             )
             return
+        if (
+            ctx["profile"] == "personal"
+            and day == ctx["day"]
+            and minutes(facts["start"]) < minutes(now)
+        ):
+            ctx["current"] = None
+            turn.update(
+                kind="clarify",
+                reply=f"现在是 {now}，原出发时间已经过去。可以换个时间，或明确说“明天”。",
+            )
+            return
+        planning_facts = facts.copy()
+        # A local observation only applies to an imminent departure.
+        if day != ctx["day"] or minutes(facts["start"]) - minutes(now) > 30:
+            planning_facts.pop("wet_now", None)
         required = []
-        if eligible(ctx, facts, day):
+        turn["forecast_status"] = forecast_status(ctx, facts, day)
+        if turn["forecast_status"] == "ready":
             required.append("forecast_energy")
         if (
-            facts["activity"] not in INSIDE
-            and facts.get("place") != "inside"
-            and ctx["settings"]["source"] != "off"
+            ctx["settings"]["source"] != "off"
+            and not facts.get("skip_weather")
+            and needs_weather(planning_facts)
         ):
             required.append("get_weather")
         order = route.get("use", required)
@@ -549,16 +639,10 @@ class Assistant:
                 tools.energy(day)
             elif name == "get_weather":
                 tools.weather(day, facts)
-        planning_facts = facts.copy()
         if ctx["settings"]["mode"] != "off" and not facts.get("skip_forecast"):
             recorded = next((r["q4"] for r in ctx["diary"] if r["day"] == day), None)
             if recorded is not None:
                 planning_facts["day_review"] = "low" if recorded <= 2 else "other"
-        # An observation of the present does not certify outdoor conditions later.
-        if day != ctx["day"] or (
-            planning_facts.get("wet_now") is False and minutes(facts["start"]) - minutes(now) > 30
-        ):
-            planning_facts.pop("wet_now", None)
         tools.schedule(day, planning_facts)
         words = None
         if turn.get("engine") == "deepseek" and turn["plan"]["first"]:
@@ -568,28 +652,34 @@ class Assistant:
             if words is None:
                 turn["engine"] = "verified_template"
         reply = activity_message(turn["plan"], words)
-        if turn.get("energy") and turn["energy"]["retrospective"]:
-            reply += "本轮含补记信息，分数仅供回放。"
+        if turn["forecast_status"] == "replay":
+            reply += "前一天的日记是补记的，本次没有用它排序。可以单独询问精力预测查看回放。"
         if turn.get("model_failure"):
             reply = "未能读取模型，按时间和你的要求安排。" + reply + "你现在感觉如何？"
         turn.update(kind="plan", reply=reply)
 
 
-def eligible(ctx, facts, day):
+def forecast_status(ctx, facts, day):
+    """Only information available before the target date can guide ranking."""
+    if ctx["settings"]["mode"] == "off" or facts.get("skip_forecast"):
+        return "off"
     dates = {r["day"] for r in ctx["diary"]}
-    return (
-        ctx["settings"]["mode"] != "off"
-        and not facts.get("skip_forecast")
-        and day not in dates
-        and str(day_value(day) - timedelta(days=1)) in dates
-    )
+    if day in dates:
+        return "review"
+    yesterday = str(day_value(day) - timedelta(days=1))
+    if yesterday not in dates:
+        return "missing"
+    if ctx.get("entered", {}).get(yesterday, yesterday) >= day:
+        return "replay"
+    return "ready"
 
 
 def energy_message(value, ctx, day):
     if value:
         caveat = "本轮含补记信息，分数仅供回放。" if value.get("retrospective") else ""
         return (
-            caveat + f"{day} 晚间回顾时，全天身体精力自评偏低的预测概率为 {value['probability']:.1%}。"
+            caveat
+            + f"{day} 晚间回顾时，全天身体精力自评偏低的预测概率为 {value['probability']:.1%}。"
             "它描述全天，不代表此刻的体力。"
         )
     if any(r["day"] == day for r in ctx["diary"]):
