@@ -1,0 +1,26 @@
+{
+  "runtime": {
+    "numpy": "2.3.5",
+    "pandas": "2.3.3",
+    "python": "3.12.10",
+    "scipy": "1.16.3",
+    "sklearn": "1.7.2",
+    "torch": "2.11.0"
+  },
+  "platform": "macOS arm64 CPU",
+  "training_sha256": "f751c849b19c774b372b03d73db8b2d46f27bd53cf780e87491ac8049ffa1741",
+  "sha256": {
+    "models/energy/light.json": "10dcc540eb2875df51c59141f4590d32a83d7c8d5c9c7514ce76a018da3a9a4d",
+    "models/energy/full.json": "6f571e02d25b522a61e15d7a6fb378cecd5db0f455fba46b41516852335a5e2f",
+    "results/refine/scores.csv": "35fbb276fd05ef777c397e7717c18ca6db2d311da49c710002f14a32a4800f5e",
+    "results/refine/thresholds.csv": "61c7afe26853893db046c0039472b2a14dd6e9b15cbc1f2d196ba4e287498656",
+    "results/refine/横向对照.csv": "744fbf18a8f5ba547efbb497070e8378bbadb3a797af9da2ad8c3db4f0736a32",
+    "results/refine/history.csv": "edd4a80d4ceff99461aeae8cdf36e0c381a8015c8890b3fcbb1019d78375ce7e",
+    "results/refine/selection.csv": "ff673c359b4961a3a8aa452aa420053ea413a05f358693c8b76a1cc8c7b43a51",
+    "results/audit/cleaning.csv": "226fbec8113b1ebe031810ab170867dcda2e3b95f542718d6ba2ce69fc69462b",
+    "results/refine/comparisons.csv": "3f3b27cb494f6afb3a52950bd238914e94968af51fadfa49e4a6da5d143c5ede",
+    "results/refine/sensitivity.csv": "4e4445b85299b018fa9d90044f72ba90ba8e2b5863ed5b558db69fc0cf3d4fa4",
+    "models/comparison/three_on_synthetic.json": "9e040cd47c669d010442117d4c03223446a2a2348bff73450036fb1449af573c",
+    "web/study.json": "6a9c36bba5b2b9cbcca234e342c810e578ad4f12b6eaaec7a545614491837dcd"
+  }
+}

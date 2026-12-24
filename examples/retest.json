@@ -1,0 +1,1255 @@
+{
+  "benchmark_sha256": "f660447ce53702e63d1bff75b11ac6352c2e7dd263ced3c6209f690c0a7d45c5",
+  "summary": {
+    "remote_turns": 2,
+    "proposed_matches": 0,
+    "deepseek_turns": 2,
+    "remote_calls": 3,
+    "total_remote_calls": 9,
+    "fallback_turns": 0,
+    "unique": 1,
+    "multi": 1,
+    "success": 1,
+    "turns": 2,
+    "correct_tools": 2,
+    "all_tools": 1,
+    "median_ms": 872.84,
+    "p95_ms": 1093.67,
+    "repeated": 2,
+    "repeat_success": 2,
+    "failures": []
+  },
+  "runs": [
+    {
+      "case": "01",
+      "name": "泳池时间不足",
+      "repeat": 0,
+      "ok": true,
+      "turns": [
+        {
+          "id": "T-e50bc3e6c4",
+          "at": "2026-12-24T10:39:45+08:00",
+          "question": "下课后想游泳放松。",
+          "trace": [],
+          "energy": null,
+          "weather": null,
+          "plan": null,
+          "engine": "deepseek",
+          "remote": {
+            "calls": 1,
+            "durations_ms": [
+              647.29
+            ],
+            "proposed": [
+              "plan_activity"
+            ],
+            "issues": [],
+            "route": "plan_activity",
+            "executed": []
+          },
+          "kind": "clarify",
+          "reply": "你几点能出发，最晚几点要回来？也可以直接说“现在有 40 分钟”。",
+          "ms": 652.0,
+          "errors": [],
+          "tools_ok": true
+        },
+        {
+          "id": "T-41563e2c95",
+          "at": "2026-12-24T10:39:46+08:00",
+          "question": "17:00 下课,18:20 前回,往返 20 分钟、换洗 30 分钟,至少游 40 分钟。来不及就散步。",
+          "trace": [
+            {
+              "tool": "forecast_energy",
+              "at": "2026-12-24T10:39:46+08:00",
+              "params": {
+                "day": "2026-12-24",
+                "mode": "light"
+              },
+              "id": "F-7cd5cf4719",
+              "ms": 2.143,
+              "ok": true,
+              "summary": "residual_Q1_28_day · 27.3%"
+            },
+            {
+              "tool": "get_weather",
+              "at": "2026-12-24T10:39:46+08:00",
+              "params": {
+                "day": "2026-12-24",
+                "city": "上海",
+                "start": "17:00",
+                "end": "18:20",
+                "source": "clear"
+              },
+              "id": "G-c708e63972",
+              "ms": 0.286,
+              "ok": true,
+              "summary": "2 小时 · 降水概率较低",
+              "attempts": 1
+            },
+            {
+              "tool": "plan_activity",
+              "at": "2026-12-24T10:39:46+08:00",
+              "params": {
+                "day": "2026-12-24",
+                "activity": "swim",
+                "start": "17:00",
+                "end": "18:20",
+                "travel": 20,
+                "prep": 30,
+                "duration": 40,
+                "alternative": "walk",
+                "energy_id": "F-7cd5cf4719",
+                "weather_id": "G-c708e63972"
+              },
+              "id": "P-6745bdec4b",
+              "ms": 0.174,
+              "ok": true,
+              "summary": "走校园大圈 · 17:30 返回"
+            }
+          ],
+          "energy": {
+            "day": "2026-12-24",
+            "mode": "light",
+            "model": "residual_Q1_28_day",
+            "probability": 0.27262422304740724,
+            "threshold": 0.4,
+            "observations": 14,
+            "short_first": false,
+            "prior": 0.3475542197827388,
+            "fallback": false,
+            "id": "F-7cd5cf4719"
+          },
+          "weather": {
+            "city": "上海",
+            "day": "2026-12-24",
+            "start": "17:00",
+            "end": "18:20",
+            "timezone": "Asia/Shanghai",
+            "source": "scenario",
+            "fetched_at": "2026-12-24T10:39:46+08:00",
+            "attempts": 1,
+            "discarded": false,
+            "hours": [
+              {
+                "time": "17:00",
+                "temp": 21,
+                "rain": 20,
+                "code": 1
+              },
+              {
+                "time": "18:00",
+                "temp": 20,
+                "rain": 10,
+                "code": 1
+              }
+            ],
+            "wet": false,
+            "ok": true,
+            "id": "G-c708e63972"
+          },
+          "plan": {
+            "available": 80,
+            "start": "17:00",
+            "end": "18:20",
+            "buffer": 0,
+            "changed_by_model": false,
+            "reason": "standard",
+            "standard_order": [
+              "long_walk",
+              "short_walk"
+            ],
+            "options": [
+              {
+                "kind": "long_walk",
+                "title": "走校园大圈",
+                "total": 30,
+                "outside": true,
+                "group": false,
+                "travel": 10,
+                "prep": 0,
+                "duration": 20,
+                "spare": 50,
+                "conditions": [
+                  "往返按 10 分钟估算"
+                ],
+                "return_at": "17:30",
+                "timeline": [
+                  {
+                    "label": "去程",
+                    "minutes": 5,
+                    "start": "17:00",
+                    "end": "17:05"
+                  },
+                  {
+                    "label": "走校园大圈",
+                    "minutes": 20,
+                    "start": "17:05",
+                    "end": "17:25"
+                  },
+                  {
+                    "label": "返程",
+                    "minutes": 5,
+                    "start": "17:25",
+                    "end": "17:30"
+                  }
+                ]
+              },
+              {
+                "kind": "short_walk",
+                "title": "走校园小圈",
+                "total": 20,
+                "outside": true,
+                "group": false,
+                "travel": 10,
+                "prep": 0,
+                "duration": 10,
+                "spare": 60,
+                "conditions": [
+                  "往返按 10 分钟估算"
+                ],
+                "return_at": "17:20",
+                "timeline": [
+                  {
+                    "label": "去程",
+                    "minutes": 5,
+                    "start": "17:00",
+                    "end": "17:05"
+                  },
+                  {
+                    "label": "走校园小圈",
+                    "minutes": 10,
+                    "start": "17:05",
+                    "end": "17:15"
+                  },
+                  {
+                    "label": "返程",
+                    "minutes": 5,
+                    "start": "17:15",
+                    "end": "17:20"
+                  }
+                ]
+              },
+              {
+                "kind": "stretch",
+                "title": "室内舒展",
+                "total": 10,
+                "outside": false,
+                "group": false,
+                "travel": 0,
+                "prep": 0,
+                "duration": 10,
+                "spare": 70,
+                "conditions": [],
+                "return_at": "17:10",
+                "timeline": [
+                  {
+                    "label": "室内舒展",
+                    "minutes": 10,
+                    "start": "17:00",
+                    "end": "17:10"
+                  }
+                ]
+              },
+              {
+                "kind": "read",
+                "title": "读几页书",
+                "total": 20,
+                "outside": false,
+                "group": false,
+                "travel": 0,
+                "prep": 0,
+                "duration": 20,
+                "spare": 60,
+                "conditions": [],
+                "return_at": "17:20",
+                "timeline": [
+                  {
+                    "label": "读几页书",
+                    "minutes": 20,
+                    "start": "17:00",
+                    "end": "17:20"
+                  }
+                ]
+              },
+              {
+                "kind": "rest",
+                "title": "安静休息",
+                "total": 15,
+                "outside": false,
+                "group": false,
+                "travel": 0,
+                "prep": 0,
+                "duration": 15,
+                "spare": 65,
+                "conditions": [],
+                "return_at": "17:15",
+                "timeline": [
+                  {
+                    "label": "安静休息",
+                    "minutes": 15,
+                    "start": "17:00",
+                    "end": "17:15"
+                  }
+                ]
+              },
+              {
+                "kind": "pause",
+                "title": "原地歇一会儿",
+                "total": 5,
+                "outside": false,
+                "group": false,
+                "travel": 0,
+                "prep": 0,
+                "duration": 5,
+                "spare": 75,
+                "conditions": [],
+                "return_at": "17:05",
+                "timeline": [
+                  {
+                    "label": "原地歇一会儿",
+                    "minutes": 5,
+                    "start": "17:00",
+                    "end": "17:05"
+                  }
+                ]
+              }
+            ],
+            "excluded": [
+              {
+                "kind": "swim",
+                "title": "去泳池游泳",
+                "total": 90,
+                "outside": false,
+                "group": false,
+                "shortage": 10,
+                "reason": "需要 90 分钟，还差 10 分钟"
+              }
+            ],
+            "first": {
+              "kind": "long_walk",
+              "title": "走校园大圈",
+              "total": 30,
+              "outside": true,
+              "group": false,
+              "travel": 10,
+              "prep": 0,
+              "duration": 20,
+              "spare": 50,
+              "conditions": [
+                "往返按 10 分钟估算"
+              ],
+              "return_at": "17:30",
+              "timeline": [
+                {
+                  "label": "去程",
+                  "minutes": 5,
+                  "start": "17:00",
+                  "end": "17:05"
+                },
+                {
+                  "label": "走校园大圈",
+                  "minutes": 20,
+                  "start": "17:05",
+                  "end": "17:25"
+                },
+                {
+                  "label": "返程",
+                  "minutes": 5,
+                  "start": "17:25",
+                  "end": "17:30"
+                }
+              ]
+            },
+            "backup": {
+              "kind": "short_walk",
+              "title": "走校园小圈",
+              "total": 20,
+              "outside": true,
+              "group": false,
+              "travel": 10,
+              "prep": 0,
+              "duration": 10,
+              "spare": 60,
+              "conditions": [
+                "往返按 10 分钟估算"
+              ],
+              "return_at": "17:20",
+              "timeline": [
+                {
+                  "label": "去程",
+                  "minutes": 5,
+                  "start": "17:00",
+                  "end": "17:05"
+                },
+                {
+                  "label": "走校园小圈",
+                  "minutes": 10,
+                  "start": "17:05",
+                  "end": "17:15"
+                },
+                {
+                  "label": "返程",
+                  "minutes": 5,
+                  "start": "17:15",
+                  "end": "17:20"
+                }
+              ]
+            },
+            "id": "P-6745bdec4b",
+            "energy_id": "F-7cd5cf4719",
+            "weather_id": "G-c708e63972",
+            "day": "2026-12-24",
+            "replaces": null
+          },
+          "engine": "deepseek",
+          "remote": {
+            "calls": 2,
+            "durations_ms": [
+              625.57,
+              457.03
+            ],
+            "proposed": [
+              "forecast_energy",
+              "plan_activity"
+            ],
+            "issues": [
+              {
+                "stage": "tools",
+                "reason": "dependency_adjustment"
+              }
+            ],
+            "route": "plan_activity",
+            "executed": [
+              "forecast_energy",
+              "get_weather",
+              "plan_activity"
+            ]
+          },
+          "kind": "plan",
+          "reply": "去泳池游泳：需要 90 分钟，还差 10 分钟。可以先走校园大圈，安排20 分钟，预计17:30回来。想换个节奏，也可以走校园小圈，17:20回来。往返按 10 分钟估算。",
+          "ms": 1093.67,
+          "errors": [],
+          "tools_ok": true
+        }
+      ]
+    },
+    {
+      "case": "01",
+      "name": "泳池时间不足",
+      "repeat": 1,
+      "ok": true,
+      "turns": [
+        {
+          "id": "T-42a7ce7c64",
+          "at": "2026-12-24T10:39:47+08:00",
+          "question": "下课后想游泳放松。",
+          "trace": [],
+          "energy": null,
+          "weather": null,
+          "plan": null,
+          "engine": "deepseek",
+          "remote": {
+            "calls": 1,
+            "durations_ms": [
+              686.44
+            ],
+            "proposed": [
+              "plan_activity"
+            ],
+            "issues": [],
+            "route": "plan_activity",
+            "executed": []
+          },
+          "kind": "clarify",
+          "reply": "你几点能出发，最晚几点要回来？也可以直接说“现在有 40 分钟”。",
+          "ms": 689.75,
+          "errors": [],
+          "tools_ok": true
+        },
+        {
+          "id": "T-5e23f8a32c",
+          "at": "2026-12-24T10:39:47+08:00",
+          "question": "17:00 下课,18:20 前回,往返 20 分钟、换洗 30 分钟,至少游 40 分钟。来不及就散步。",
+          "trace": [
+            {
+              "tool": "forecast_energy",
+              "at": "2026-12-24T10:39:48+08:00",
+              "params": {
+                "day": "2026-12-24",
+                "mode": "light"
+              },
+              "id": "F-04abcc3199",
+              "ms": 1.945,
+              "ok": true,
+              "summary": "residual_Q1_28_day · 27.3%"
+            },
+            {
+              "tool": "get_weather",
+              "at": "2026-12-24T10:39:48+08:00",
+              "params": {
+                "day": "2026-12-24",
+                "city": "上海",
+                "start": "17:00",
+                "end": "18:20",
+                "source": "clear"
+              },
+              "id": "G-df3f9d10cb",
+              "ms": 0.201,
+              "ok": true,
+              "summary": "2 小时 · 降水概率较低",
+              "attempts": 1
+            },
+            {
+              "tool": "plan_activity",
+              "at": "2026-12-24T10:39:48+08:00",
+              "params": {
+                "day": "2026-12-24",
+                "activity": "swim",
+                "start": "17:00",
+                "end": "18:20",
+                "travel": 20,
+                "prep": 30,
+                "duration": 40,
+                "alternative": "walk",
+                "energy_id": "F-04abcc3199",
+                "weather_id": "G-df3f9d10cb"
+              },
+              "id": "P-be40d1224c",
+              "ms": 0.151,
+              "ok": true,
+              "summary": "走校园大圈 · 17:30 返回"
+            }
+          ],
+          "energy": {
+            "day": "2026-12-24",
+            "mode": "light",
+            "model": "residual_Q1_28_day",
+            "probability": 0.27262422304740724,
+            "threshold": 0.4,
+            "observations": 14,
+            "short_first": false,
+            "prior": 0.3475542197827388,
+            "fallback": false,
+            "id": "F-04abcc3199"
+          },
+          "weather": {
+            "city": "上海",
+            "day": "2026-12-24",
+            "start": "17:00",
+            "end": "18:20",
+            "timezone": "Asia/Shanghai",
+            "source": "scenario",
+            "fetched_at": "2026-12-24T10:39:48+08:00",
+            "attempts": 1,
+            "discarded": false,
+            "hours": [
+              {
+                "time": "17:00",
+                "temp": 21,
+                "rain": 20,
+                "code": 1
+              },
+              {
+                "time": "18:00",
+                "temp": 20,
+                "rain": 10,
+                "code": 1
+              }
+            ],
+            "wet": false,
+            "ok": true,
+            "id": "G-df3f9d10cb"
+          },
+          "plan": {
+            "available": 80,
+            "start": "17:00",
+            "end": "18:20",
+            "buffer": 0,
+            "changed_by_model": false,
+            "reason": "standard",
+            "standard_order": [
+              "long_walk",
+              "short_walk"
+            ],
+            "options": [
+              {
+                "kind": "long_walk",
+                "title": "走校园大圈",
+                "total": 30,
+                "outside": true,
+                "group": false,
+                "travel": 10,
+                "prep": 0,
+                "duration": 20,
+                "spare": 50,
+                "conditions": [
+                  "往返按 10 分钟估算"
+                ],
+                "return_at": "17:30",
+                "timeline": [
+                  {
+                    "label": "去程",
+                    "minutes": 5,
+                    "start": "17:00",
+                    "end": "17:05"
+                  },
+                  {
+                    "label": "走校园大圈",
+                    "minutes": 20,
+                    "start": "17:05",
+                    "end": "17:25"
+                  },
+                  {
+                    "label": "返程",
+                    "minutes": 5,
+                    "start": "17:25",
+                    "end": "17:30"
+                  }
+                ]
+              },
+              {
+                "kind": "short_walk",
+                "title": "走校园小圈",
+                "total": 20,
+                "outside": true,
+                "group": false,
+                "travel": 10,
+                "prep": 0,
+                "duration": 10,
+                "spare": 60,
+                "conditions": [
+                  "往返按 10 分钟估算"
+                ],
+                "return_at": "17:20",
+                "timeline": [
+                  {
+                    "label": "去程",
+                    "minutes": 5,
+                    "start": "17:00",
+                    "end": "17:05"
+                  },
+                  {
+                    "label": "走校园小圈",
+                    "minutes": 10,
+                    "start": "17:05",
+                    "end": "17:15"
+                  },
+                  {
+                    "label": "返程",
+                    "minutes": 5,
+                    "start": "17:15",
+                    "end": "17:20"
+                  }
+                ]
+              },
+              {
+                "kind": "stretch",
+                "title": "室内舒展",
+                "total": 10,
+                "outside": false,
+                "group": false,
+                "travel": 0,
+                "prep": 0,
+                "duration": 10,
+                "spare": 70,
+                "conditions": [],
+                "return_at": "17:10",
+                "timeline": [
+                  {
+                    "label": "室内舒展",
+                    "minutes": 10,
+                    "start": "17:00",
+                    "end": "17:10"
+                  }
+                ]
+              },
+              {
+                "kind": "read",
+                "title": "读几页书",
+                "total": 20,
+                "outside": false,
+                "group": false,
+                "travel": 0,
+                "prep": 0,
+                "duration": 20,
+                "spare": 60,
+                "conditions": [],
+                "return_at": "17:20",
+                "timeline": [
+                  {
+                    "label": "读几页书",
+                    "minutes": 20,
+                    "start": "17:00",
+                    "end": "17:20"
+                  }
+                ]
+              },
+              {
+                "kind": "rest",
+                "title": "安静休息",
+                "total": 15,
+                "outside": false,
+                "group": false,
+                "travel": 0,
+                "prep": 0,
+                "duration": 15,
+                "spare": 65,
+                "conditions": [],
+                "return_at": "17:15",
+                "timeline": [
+                  {
+                    "label": "安静休息",
+                    "minutes": 15,
+                    "start": "17:00",
+                    "end": "17:15"
+                  }
+                ]
+              },
+              {
+                "kind": "pause",
+                "title": "原地歇一会儿",
+                "total": 5,
+                "outside": false,
+                "group": false,
+                "travel": 0,
+                "prep": 0,
+                "duration": 5,
+                "spare": 75,
+                "conditions": [],
+                "return_at": "17:05",
+                "timeline": [
+                  {
+                    "label": "原地歇一会儿",
+                    "minutes": 5,
+                    "start": "17:00",
+                    "end": "17:05"
+                  }
+                ]
+              }
+            ],
+            "excluded": [
+              {
+                "kind": "swim",
+                "title": "去泳池游泳",
+                "total": 90,
+                "outside": false,
+                "group": false,
+                "shortage": 10,
+                "reason": "需要 90 分钟，还差 10 分钟"
+              }
+            ],
+            "first": {
+              "kind": "long_walk",
+              "title": "走校园大圈",
+              "total": 30,
+              "outside": true,
+              "group": false,
+              "travel": 10,
+              "prep": 0,
+              "duration": 20,
+              "spare": 50,
+              "conditions": [
+                "往返按 10 分钟估算"
+              ],
+              "return_at": "17:30",
+              "timeline": [
+                {
+                  "label": "去程",
+                  "minutes": 5,
+                  "start": "17:00",
+                  "end": "17:05"
+                },
+                {
+                  "label": "走校园大圈",
+                  "minutes": 20,
+                  "start": "17:05",
+                  "end": "17:25"
+                },
+                {
+                  "label": "返程",
+                  "minutes": 5,
+                  "start": "17:25",
+                  "end": "17:30"
+                }
+              ]
+            },
+            "backup": {
+              "kind": "short_walk",
+              "title": "走校园小圈",
+              "total": 20,
+              "outside": true,
+              "group": false,
+              "travel": 10,
+              "prep": 0,
+              "duration": 10,
+              "spare": 60,
+              "conditions": [
+                "往返按 10 分钟估算"
+              ],
+              "return_at": "17:20",
+              "timeline": [
+                {
+                  "label": "去程",
+                  "minutes": 5,
+                  "start": "17:00",
+                  "end": "17:05"
+                },
+                {
+                  "label": "走校园小圈",
+                  "minutes": 10,
+                  "start": "17:05",
+                  "end": "17:15"
+                },
+                {
+                  "label": "返程",
+                  "minutes": 5,
+                  "start": "17:15",
+                  "end": "17:20"
+                }
+              ]
+            },
+            "id": "P-be40d1224c",
+            "energy_id": "F-04abcc3199",
+            "weather_id": "G-df3f9d10cb",
+            "day": "2026-12-24",
+            "replaces": null
+          },
+          "engine": "deepseek",
+          "remote": {
+            "calls": 2,
+            "durations_ms": [
+              531.88,
+              445.37
+            ],
+            "proposed": [
+              "forecast_energy",
+              "get_weather",
+              "plan_activity"
+            ],
+            "issues": [],
+            "route": "plan_activity",
+            "executed": [
+              "forecast_energy",
+              "get_weather",
+              "plan_activity"
+            ]
+          },
+          "kind": "plan",
+          "reply": "去泳池游泳：需要 90 分钟，还差 10 分钟。可以先走校园大圈，安排20 分钟，预计17:30回来。想换个节奏，也可以走校园小圈，17:20回来。往返按 10 分钟估算。",
+          "ms": 987.12,
+          "errors": [],
+          "tools_ok": true
+        }
+      ]
+    },
+    {
+      "case": "01",
+      "name": "泳池时间不足",
+      "repeat": 2,
+      "ok": true,
+      "turns": [
+        {
+          "id": "T-d8c48c02f6",
+          "at": "2026-12-24T10:39:48+08:00",
+          "question": "下课后想游泳放松。",
+          "trace": [],
+          "energy": null,
+          "weather": null,
+          "plan": null,
+          "engine": "deepseek",
+          "remote": {
+            "calls": 1,
+            "durations_ms": [
+              617.37
+            ],
+            "proposed": [
+              "plan_activity"
+            ],
+            "issues": [],
+            "route": "plan_activity",
+            "executed": []
+          },
+          "kind": "clarify",
+          "reply": "你几点能出发，最晚几点要回来？也可以直接说“现在有 40 分钟”。",
+          "ms": 618.99,
+          "errors": [],
+          "tools_ok": true
+        },
+        {
+          "id": "T-4e0f083b6b",
+          "at": "2026-12-24T10:39:49+08:00",
+          "question": "17:00 下课,18:20 前回,往返 20 分钟、换洗 30 分钟,至少游 40 分钟。来不及就散步。",
+          "trace": [
+            {
+              "tool": "forecast_energy",
+              "at": "2026-12-24T10:39:50+08:00",
+              "params": {
+                "day": "2026-12-24",
+                "mode": "light"
+              },
+              "id": "F-a95b057df6",
+              "ms": 1.352,
+              "ok": true,
+              "summary": "residual_Q1_28_day · 27.3%"
+            },
+            {
+              "tool": "get_weather",
+              "at": "2026-12-24T10:39:50+08:00",
+              "params": {
+                "day": "2026-12-24",
+                "city": "上海",
+                "start": "17:00",
+                "end": "18:20",
+                "source": "clear"
+              },
+              "id": "G-85eac37cec",
+              "ms": 0.164,
+              "ok": true,
+              "summary": "2 小时 · 降水概率较低",
+              "attempts": 1
+            },
+            {
+              "tool": "plan_activity",
+              "at": "2026-12-24T10:39:50+08:00",
+              "params": {
+                "day": "2026-12-24",
+                "activity": "swim",
+                "start": "17:00",
+                "end": "18:20",
+                "travel": 20,
+                "prep": 30,
+                "duration": 40,
+                "alternative": "walk",
+                "energy_id": "F-a95b057df6",
+                "weather_id": "G-85eac37cec"
+              },
+              "id": "P-d225596a1b",
+              "ms": 0.107,
+              "ok": true,
+              "summary": "走校园大圈 · 17:30 返回"
+            }
+          ],
+          "energy": {
+            "day": "2026-12-24",
+            "mode": "light",
+            "model": "residual_Q1_28_day",
+            "probability": 0.27262422304740724,
+            "threshold": 0.4,
+            "observations": 14,
+            "short_first": false,
+            "prior": 0.3475542197827388,
+            "fallback": false,
+            "id": "F-a95b057df6"
+          },
+          "weather": {
+            "city": "上海",
+            "day": "2026-12-24",
+            "start": "17:00",
+            "end": "18:20",
+            "timezone": "Asia/Shanghai",
+            "source": "scenario",
+            "fetched_at": "2026-12-24T10:39:50+08:00",
+            "attempts": 1,
+            "discarded": false,
+            "hours": [
+              {
+                "time": "17:00",
+                "temp": 21,
+                "rain": 20,
+                "code": 1
+              },
+              {
+                "time": "18:00",
+                "temp": 20,
+                "rain": 10,
+                "code": 1
+              }
+            ],
+            "wet": false,
+            "ok": true,
+            "id": "G-85eac37cec"
+          },
+          "plan": {
+            "available": 80,
+            "start": "17:00",
+            "end": "18:20",
+            "buffer": 0,
+            "changed_by_model": false,
+            "reason": "standard",
+            "standard_order": [
+              "long_walk",
+              "short_walk"
+            ],
+            "options": [
+              {
+                "kind": "long_walk",
+                "title": "走校园大圈",
+                "total": 30,
+                "outside": true,
+                "group": false,
+                "travel": 10,
+                "prep": 0,
+                "duration": 20,
+                "spare": 50,
+                "conditions": [
+                  "往返按 10 分钟估算"
+                ],
+                "return_at": "17:30",
+                "timeline": [
+                  {
+                    "label": "去程",
+                    "minutes": 5,
+                    "start": "17:00",
+                    "end": "17:05"
+                  },
+                  {
+                    "label": "走校园大圈",
+                    "minutes": 20,
+                    "start": "17:05",
+                    "end": "17:25"
+                  },
+                  {
+                    "label": "返程",
+                    "minutes": 5,
+                    "start": "17:25",
+                    "end": "17:30"
+                  }
+                ]
+              },
+              {
+                "kind": "short_walk",
+                "title": "走校园小圈",
+                "total": 20,
+                "outside": true,
+                "group": false,
+                "travel": 10,
+                "prep": 0,
+                "duration": 10,
+                "spare": 60,
+                "conditions": [
+                  "往返按 10 分钟估算"
+                ],
+                "return_at": "17:20",
+                "timeline": [
+                  {
+                    "label": "去程",
+                    "minutes": 5,
+                    "start": "17:00",
+                    "end": "17:05"
+                  },
+                  {
+                    "label": "走校园小圈",
+                    "minutes": 10,
+                    "start": "17:05",
+                    "end": "17:15"
+                  },
+                  {
+                    "label": "返程",
+                    "minutes": 5,
+                    "start": "17:15",
+                    "end": "17:20"
+                  }
+                ]
+              },
+              {
+                "kind": "stretch",
+                "title": "室内舒展",
+                "total": 10,
+                "outside": false,
+                "group": false,
+                "travel": 0,
+                "prep": 0,
+                "duration": 10,
+                "spare": 70,
+                "conditions": [],
+                "return_at": "17:10",
+                "timeline": [
+                  {
+                    "label": "室内舒展",
+                    "minutes": 10,
+                    "start": "17:00",
+                    "end": "17:10"
+                  }
+                ]
+              },
+              {
+                "kind": "read",
+                "title": "读几页书",
+                "total": 20,
+                "outside": false,
+                "group": false,
+                "travel": 0,
+                "prep": 0,
+                "duration": 20,
+                "spare": 60,
+                "conditions": [],
+                "return_at": "17:20",
+                "timeline": [
+                  {
+                    "label": "读几页书",
+                    "minutes": 20,
+                    "start": "17:00",
+                    "end": "17:20"
+                  }
+                ]
+              },
+              {
+                "kind": "rest",
+                "title": "安静休息",
+                "total": 15,
+                "outside": false,
+                "group": false,
+                "travel": 0,
+                "prep": 0,
+                "duration": 15,
+                "spare": 65,
+                "conditions": [],
+                "return_at": "17:15",
+                "timeline": [
+                  {
+                    "label": "安静休息",
+                    "minutes": 15,
+                    "start": "17:00",
+                    "end": "17:15"
+                  }
+                ]
+              },
+              {
+                "kind": "pause",
+                "title": "原地歇一会儿",
+                "total": 5,
+                "outside": false,
+                "group": false,
+                "travel": 0,
+                "prep": 0,
+                "duration": 5,
+                "spare": 75,
+                "conditions": [],
+                "return_at": "17:05",
+                "timeline": [
+                  {
+                    "label": "原地歇一会儿",
+                    "minutes": 5,
+                    "start": "17:00",
+                    "end": "17:05"
+                  }
+                ]
+              }
+            ],
+            "excluded": [
+              {
+                "kind": "swim",
+                "title": "去泳池游泳",
+                "total": 90,
+                "outside": false,
+                "group": false,
+                "shortage": 10,
+                "reason": "需要 90 分钟，还差 10 分钟"
+              }
+            ],
+            "first": {
+              "kind": "long_walk",
+              "title": "走校园大圈",
+              "total": 30,
+              "outside": true,
+              "group": false,
+              "travel": 10,
+              "prep": 0,
+              "duration": 20,
+              "spare": 50,
+              "conditions": [
+                "往返按 10 分钟估算"
+              ],
+              "return_at": "17:30",
+              "timeline": [
+                {
+                  "label": "去程",
+                  "minutes": 5,
+                  "start": "17:00",
+                  "end": "17:05"
+                },
+                {
+                  "label": "走校园大圈",
+                  "minutes": 20,
+                  "start": "17:05",
+                  "end": "17:25"
+                },
+                {
+                  "label": "返程",
+                  "minutes": 5,
+                  "start": "17:25",
+                  "end": "17:30"
+                }
+              ]
+            },
+            "backup": {
+              "kind": "short_walk",
+              "title": "走校园小圈",
+              "total": 20,
+              "outside": true,
+              "group": false,
+              "travel": 10,
+              "prep": 0,
+              "duration": 10,
+              "spare": 60,
+              "conditions": [
+                "往返按 10 分钟估算"
+              ],
+              "return_at": "17:20",
+              "timeline": [
+                {
+                  "label": "去程",
+                  "minutes": 5,
+                  "start": "17:00",
+                  "end": "17:05"
+                },
+                {
+                  "label": "走校园小圈",
+                  "minutes": 10,
+                  "start": "17:05",
+                  "end": "17:15"
+                },
+                {
+                  "label": "返程",
+                  "minutes": 5,
+                  "start": "17:15",
+                  "end": "17:20"
+                }
+              ]
+            },
+            "id": "P-d225596a1b",
+            "energy_id": "F-a95b057df6",
+            "weather_id": "G-85eac37cec",
+            "day": "2026-12-24",
+            "replaces": null
+          },
+          "engine": "deepseek",
+          "remote": {
+            "calls": 2,
+            "durations_ms": [
+              945.89,
+              585.8
+            ],
+            "proposed": [
+              "forecast_energy",
+              "get_weather",
+              "plan_activity"
+            ],
+            "issues": [],
+            "route": "plan_activity",
+            "executed": [
+              "forecast_energy",
+              "get_weather",
+              "plan_activity"
+            ]
+          },
+          "kind": "plan",
+          "reply": "去泳池游泳：需要 90 分钟，还差 10 分钟。可以先走校园大圈，安排20 分钟，预计17:30回来。想换个节奏，也可以走校园小圈，17:20回来。往返按 10 分钟估算。",
+          "ms": 1540.49,
+          "errors": [],
+          "tools_ok": true
+        }
+      ]
+    }
+  ]
+}

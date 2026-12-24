@@ -1,0 +1,16 @@
+{
+  "choices": {
+    "full": "residual_F6_28_day",
+    "light": "residual_Q1_28_day",
+    "three": "residual_B3_28_day"
+  },
+  "cost": {
+    "fn": 1.5,
+    "fp": 1
+  },
+  "development_people": 132,
+  "methods_per_scheme": 106,
+  "sha256": "f751c849b19c774b372b03d73db8b2d46f27bd53cf780e87491ac8049ffa1741",
+  "threshold": 0.4,
+  "threshold_purpose": "simulated ordering only"
+}

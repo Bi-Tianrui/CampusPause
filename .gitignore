@@ -1,0 +1,29 @@
+# Runtime and local configuration
+.env
+.env.*
+.campuspause/
+*.sqlite*
+*.db
+*.db-*
+*.log
+output/
+
+# Study inputs and non-aggregate run products
+data/
+results/private/
+results/checkpoints/
+results/metrics/errors_anonymous.csv
+
+# Local tools and caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+.DS_Store
+*.tmp
+node_modules/
+playwright-report/
+test-results/
+dist/

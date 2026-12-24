@@ -1,0 +1,12 @@
+{
+  "light": {
+    "rows": 13857,
+    "max_abs": 5.8900892718760645e-08,
+    "threshold_disagreements": 0
+  },
+  "full": {
+    "rows": 13857,
+    "max_abs": 6.697329635318994e-08,
+    "threshold_disagreements": 0
+  }
+}

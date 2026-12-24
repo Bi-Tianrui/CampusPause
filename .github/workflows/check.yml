@@ -1,0 +1,44 @@
+name: CampusPause
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  local-app:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: '3.11'
+          - os: windows-latest
+            python: '3.12'
+          - os: macos-latest
+            python: '3.13'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Test offline application
+        run: python -m unittest discover -s checks -v
+      - name: Validate saved evidence and replay synthetic tasks
+        run: |
+          python -m scripts.rebuild
+          python -m scripts.review_examples
+          python -m scripts.assess
+      - name: Parse browser modules
+        shell: bash
+        run: |
+          set -eu
+          for file in web/*.js; do node --check --input-type=module < "$file"; done
+          node --check scripts/browser_check.cjs
+          sh -n start.command

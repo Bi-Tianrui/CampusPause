@@ -1,0 +1,293 @@
+{
+  "source": "Weather by Open-Meteo (https://open-meteo.com/), CC BY 4.0",
+  "transformation": "City-centre hourly forecast. Temperature at start, precipitation at end of hour. Local time UTC+8.",
+  "synthetic": "Fixed text, generated diary, actual forecast, no hosted language model",
+  "turn": {
+    "id": "T-f1992f53ca",
+    "at": "2026-12-24T10:58:39+08:00",
+    "question": "上海 17:00 到 18:40，有空想在校园散步。",
+    "trace": [
+      {
+        "tool": "forecast_energy",
+        "at": "2026-12-24T10:58:39+08:00",
+        "params": {
+          "day": "2026-12-24",
+          "mode": "light",
+          "backend": "python"
+        },
+        "id": "F-d15e963ab7",
+        "ms": 0.834,
+        "ok": true,
+        "summary": "residual_Q1_28_day · 27.3%"
+      },
+      {
+        "tool": "get_weather",
+        "at": "2026-12-24T10:58:41+08:00",
+        "params": {
+          "day": "2026-12-24",
+          "city": "上海",
+          "start": "17:00",
+          "end": "18:40",
+          "source": "live"
+        },
+        "id": "G-0ab17faabe",
+        "ms": 2195.051,
+        "ok": true,
+        "summary": "2 小时 · 有降水可能",
+        "attempts": 1
+      },
+      {
+        "tool": "plan_activity",
+        "at": "2026-12-24T10:58:41+08:00",
+        "params": {
+          "day": "2026-12-24",
+          "start": "17:00",
+          "end": "18:40",
+          "activity": "walk",
+          "city": "上海",
+          "energy_id": "F-d15e963ab7",
+          "weather_id": "G-0ab17faabe"
+        },
+        "id": "P-8bac692c39",
+        "ms": 0.072,
+        "ok": true,
+        "summary": "室内舒展 · 17:10 返回"
+      }
+    ],
+    "energy": {
+      "day": "2026-12-24",
+      "mode": "light",
+      "model": "residual_Q1_28_day",
+      "probability": 0.27262422304740724,
+      "threshold": 0.4,
+      "observations": 14,
+      "short_first": false,
+      "prior": 0.3475542197827388,
+      "fallback": false,
+      "backend": "python",
+      "id": "F-d15e963ab7"
+    },
+    "weather": {
+      "city": "上海",
+      "day": "2026-12-24",
+      "start": "17:00",
+      "end": "18:40",
+      "timezone": "Asia/Shanghai",
+      "source": "open-meteo",
+      "fetched_at": "2026-12-24T10:58:39+08:00",
+      "attempts": 1,
+      "discarded": false,
+      "hours": [
+        {
+          "time": "17:00",
+          "until": "18:00",
+          "temp": 8.7,
+          "rain": 91,
+          "code": 51
+        },
+        {
+          "time": "18:00",
+          "until": "19:00",
+          "temp": 8.6,
+          "rain": 94,
+          "code": 53
+        }
+      ],
+      "wet": true,
+      "ok": true,
+      "id": "G-0ab17faabe"
+    },
+    "plan": {
+      "available": 100,
+      "start": "17:00",
+      "end": "18:40",
+      "buffer": 0,
+      "changed_by_model": false,
+      "reason": "standard",
+      "requested": "long_walk",
+      "standard_order": [
+        "stretch",
+        "read"
+      ],
+      "options": [
+        {
+          "kind": "stretch",
+          "title": "室内舒展",
+          "total": 10,
+          "outside": false,
+          "group": false,
+          "travel": 0,
+          "prep": 0,
+          "duration": 10,
+          "spare": 90,
+          "conditions": [],
+          "estimated": [
+            "travel",
+            "prep",
+            "duration"
+          ],
+          "return_at": "17:10",
+          "timeline": [
+            {
+              "label": "室内舒展",
+              "minutes": 10,
+              "start": "17:00",
+              "end": "17:10"
+            }
+          ]
+        },
+        {
+          "kind": "read",
+          "title": "读几页书",
+          "total": 20,
+          "outside": false,
+          "group": false,
+          "travel": 0,
+          "prep": 0,
+          "duration": 20,
+          "spare": 80,
+          "conditions": [],
+          "estimated": [
+            "travel",
+            "prep",
+            "duration"
+          ],
+          "return_at": "17:20",
+          "timeline": [
+            {
+              "label": "读几页书",
+              "minutes": 20,
+              "start": "17:00",
+              "end": "17:20"
+            }
+          ]
+        },
+        {
+          "kind": "rest",
+          "title": "安静休息",
+          "total": 15,
+          "outside": false,
+          "group": false,
+          "travel": 0,
+          "prep": 0,
+          "duration": 15,
+          "spare": 85,
+          "conditions": [],
+          "estimated": [
+            "travel",
+            "prep",
+            "duration"
+          ],
+          "return_at": "17:15",
+          "timeline": [
+            {
+              "label": "安静休息",
+              "minutes": 15,
+              "start": "17:00",
+              "end": "17:15"
+            }
+          ]
+        },
+        {
+          "kind": "pause",
+          "title": "原地歇一会儿",
+          "total": 5,
+          "outside": false,
+          "group": false,
+          "travel": 0,
+          "prep": 0,
+          "duration": 5,
+          "spare": 95,
+          "conditions": [],
+          "estimated": [
+            "travel",
+            "prep",
+            "duration"
+          ],
+          "return_at": "17:05",
+          "timeline": [
+            {
+              "label": "原地歇一会儿",
+              "minutes": 5,
+              "start": "17:00",
+              "end": "17:05"
+            }
+          ]
+        }
+      ],
+      "excluded": [
+        {
+          "kind": "long_walk",
+          "title": "走校园大圈",
+          "reason": "时段内有降水可能，先选室内"
+        },
+        {
+          "kind": "short_walk",
+          "title": "走校园小圈",
+          "reason": "时段内有降水可能，先选室内"
+        }
+      ],
+      "first": {
+        "kind": "stretch",
+        "title": "室内舒展",
+        "total": 10,
+        "outside": false,
+        "group": false,
+        "travel": 0,
+        "prep": 0,
+        "duration": 10,
+        "spare": 90,
+        "conditions": [],
+        "estimated": [
+          "travel",
+          "prep",
+          "duration"
+        ],
+        "return_at": "17:10",
+        "timeline": [
+          {
+            "label": "室内舒展",
+            "minutes": 10,
+            "start": "17:00",
+            "end": "17:10"
+          }
+        ]
+      },
+      "backup": {
+        "kind": "read",
+        "title": "读几页书",
+        "total": 20,
+        "outside": false,
+        "group": false,
+        "travel": 0,
+        "prep": 0,
+        "duration": 20,
+        "spare": 80,
+        "conditions": [],
+        "estimated": [
+          "travel",
+          "prep",
+          "duration"
+        ],
+        "return_at": "17:20",
+        "timeline": [
+          {
+            "label": "读几页书",
+            "minutes": 20,
+            "start": "17:00",
+            "end": "17:20"
+          }
+        ]
+      },
+      "id": "P-8bac692c39",
+      "energy_id": "F-d15e963ab7",
+      "weather_id": "G-0ab17faabe",
+      "day": "2026-12-24",
+      "replaces": null
+    },
+    "engine": "local",
+    "kind": "plan",
+    "reply": "时段内有降水可能，先选室内。可以室内舒展 10 分钟，预计 17:10 返回，还有 90 分钟机动时间。\n也可以读几页书，预计 17:20 返回。",
+    "ms": 2205.25
+  }
+}

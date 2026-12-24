@@ -1,0 +1,57 @@
+{
+  "calendar_pairs": {
+    "drop": 13848,
+    "late": 14050,
+    "late_drop": 14041,
+    "main": 13857
+  },
+  "diagnostics": {
+    "early_stop_traces": 360,
+    "jobs": 30,
+    "max_abs": 0.0,
+    "replayed": 30
+  },
+  "main": {
+    "early_stop_traces": 5376,
+    "jobs": 688,
+    "max_abs": 0.0,
+    "replayed": 448
+  },
+  "refit_checks": [
+    {
+      "fold": "G1",
+      "max_abs": 0.0,
+      "model": "residual_Q1_28_day",
+      "pairs": 2771
+    },
+    {
+      "fold": "T1",
+      "max_abs": 0.0,
+      "model": "residual_Q1_28_day",
+      "pairs": 5518
+    },
+    {
+      "fold": "G1",
+      "max_abs": 0.0,
+      "model": "residual_F6_28_day",
+      "pairs": 2771
+    },
+    {
+      "fold": "T1",
+      "max_abs": 0.0,
+      "model": "residual_F6_28_day",
+      "pairs": 5518
+    }
+  ],
+  "selection": {
+    "choices": {
+      "full": "residual_F6_28_day",
+      "light": "residual_Q1_28_day",
+      "three": "residual_B3_28_day"
+    },
+    "score_rows": 222,
+    "threshold": 0.4,
+    "threshold_rows": 132
+  },
+  "sha256": "f751c849b19c774b372b03d73db8b2d46f27bd53cf780e87491ac8049ffa1741"
+}

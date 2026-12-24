@@ -1,0 +1,2 @@
+# Save a local copy as .env only if you want to use the optional dialogue provider.
+DEEPSEEK_API_KEY=

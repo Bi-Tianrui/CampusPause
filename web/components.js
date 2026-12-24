@@ -1,0 +1,869 @@
+import { scene } from './scenes.js';
+
+export const esc = (v) =>
+  String(v ?? '').replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+  );
+export const pct = (v) => (v * 100).toFixed(1) + '%';
+export const dateLabel = (day) => {
+  const d = new Date(day + 'T12:00:00');
+  return `${d.getMonth() + 1}月${d.getDate()}日 周${'日一二三四五六'[d.getDay()]}`;
+};
+const paths = {
+  today:
+    'M3 7a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM7 2v4m10-4v4M3 10h18M8 15l3 3 5-5',
+  diary: 'M12 6Q8 3 2 5v14q6-2 10 1c3-2 6-2 10-1V5q-6-2-10 1zm0 0v14M5 9h3M5 13h3',
+  logs: 'M8 5H6a3 3 0 0 0-3 3v11a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8a3 3 0 0 0-3-3h-2m-8-2h8v4H8zM7 12h10m-10 4h7',
+  study: 'M8 3h8M10 3v6l-7 10q-1 2 2 2h14q3 0 2-2L14 9V3M7 14h10',
+  gear: 'M10 2h4l.8 2.5 2 .9 2.4-1.1 2 3.4-1.9 2 .2 2.3L22 14l-1.5 3.7-2.8-.1-1.6 1.6L16 22h-4l-1-2-2.7-.7-2 1.1-2.7-3 1.1-2.6L4 13 2 12.2V8.5l2.8-.5 1.4-1.9-.6-2.2 3.1-1.4 1.4 1.7M15.5 12a3.5 3.5 0 1 0-7 0a3.5 3.5 0 0 0 7 0',
+  chat: 'M21 14a4 4 0 0 1-4 4H9l-6 4V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Zm-14-5h10m-10 4h6',
+  plus: 'M12 5v14M5 12h14',
+  refresh: 'M3 11a9 9 0 0 1 15-6l3 3M21 3v5h-5m5 5a9 9 0 0 1-15 6l-3-3m0 5v-5h5',
+  send: 'M12 20V4M5 11l7-7 7 7',
+  next: 'M4 12h16m-6-6 6 6-6 6',
+  arrow: 'M6 18 18 6M6 6h12v12',
+  right: 'M9 5l7 7-7 7',
+  down: 'M5 9l7 7 7-7',
+  pin: 'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Zm-5 0a3 3 0 1 1-6 0a3 3 0 0 1 6 0',
+  edit: 'M4 16 16 4l4 4L8 20l-5 1zM14 6l4 4M13 21h8',
+  clock: 'M21.5 12a9.5 9.5 0 1 1-19 0a9.5 9.5 0 0 1 19 0ZM12 6v6l4 2',
+  check: 'M4 12l5 5L20 6',
+  close: 'M6 6l12 12M6 18 18 6',
+  shield: 'M12 2 3 6v6q0 6 9 10 9-4 9-10V6ZM8 12l3 3 5-6',
+  sun: 'M17 12a5 5 0 1 1-10 0a5 5 0 0 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
+  rain: 'M6 15a5 5 0 0 1-1-10q6-7 12 1a5 5 0 1 1 1 9m-9-1-2 5m7-5-3 8m7-4-1 3',
+  energy: 'M13 2 4 14h7l-1 8 10-13h-8z',
+  sliders: 'M3 7h6m6 0h6m-18 10h10m6 0h2M9 4h6v6H9zm4 10h6v6h-6z',
+  swap: 'M3 8h18l-4-4M21 16H3l4 4',
+  walk: 'M10 5a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6 13l2-4 4-1 4 5h3m-8-4-1 6 5 2 1 5M9 16l-4 5',
+  list: 'M8 6h13M8 12h13M8 18h13M3 6h.3M3 12h.3M3 18h.3',
+  info: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 11v6m0-10v.3',
+  tune: 'M8 3v18M3 8h10M16 3v18M11 16h10',
+  save: 'M4 14v5q0 2 2 2h12q2 0 2-2v-5M12 3v13m-5-5 5 5 5-5',
+  trash: 'M3 6h18M6 6l1 15h10l1-15M10 10v7m4-7v7M9 6V3h6v3',
+  grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  dots: 'M4 12h.2m7.7 0h.2m7.7 0h.2',
+  flag: 'M4 22V4q3-2 8 0t8 0v10q-3 2-8 0t-8 0',
+  back: 'M19 12H4m7 7-7-7 7-7',
+  lock: 'M5 10H19v11H5zM8 10V7a4 4 0 1 1 8 0v3m-4 4v3',
+  calendar: 'M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM7 2v4m10-4v4M3 10h18',
+  branch:
+    'M6 8v8M6 16c0-6 12-1 12-8M9 5a3 3 0 1 1-6 0a3 3 0 1 1 6 0M9 19a3 3 0 1 1-6 0a3 3 0 1 1 6 0M21 5a3 3 0 1 1-6 0a3 3 0 1 1 6 0',
+};
+export const icon = (key, n = 18) =>
+  `<svg class="i i-${key}" width="${n}" height="${n}" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="${paths[key] || paths.info}"/></svg>`;
+export const act = (id, content, cls = '', arg = '', attrs = '') =>
+  `<button type="button" data-act="${id}" data-arg="${esc(arg)}" class="${cls}" ${attrs}>${content}</button>`;
+export const ib = (id, key, title, arg = '', cls = '') =>
+  act(id, icon(key), 'icon-btn ' + cls, arg, `title="${esc(title)}" aria-label="${esc(title)}"`);
+export const opt = (obj, current) =>
+  Object.entries(obj)
+    .map(
+      ([v, k]) => `<option value="${esc(v)}" ${String(current) === v ? 'selected' : ''}>${esc(k)}</option>`,
+    )
+    .join('');
+export const select = (name, values, chosen, attrs = '') =>
+  `<select name="${name}" ${attrs}>${opt(values, chosen)}</select>`;
+export const label = (text, control, cls = '') =>
+  `<label class="field ${cls}"><span>${text}</span>${control}</label>`;
+export const dateShift = (day, n) => {
+  const d = new Date(day + 'T12:00:00Z');
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+export const feedback = {
+  done: '顺利完成',
+  tired: '太累了',
+  conflict: '临时有事',
+  dislike: '不喜欢这项活动',
+  venue: '场地不可用',
+  other: '其他原因',
+};
+export const names = {
+  auto: '帮我选',
+  walk: '校园散步',
+  review: '整理笔记',
+  pause: '原地歇一会儿',
+  swim: '游泳',
+  read: '读书',
+  study: '自习',
+  rest: '休息',
+  stretch: '舒展',
+  chat: '找朋友聊聊',
+  meal: '吃饭',
+  coffee: '喝杯咖啡',
+  run: '慢跑',
+  cycle: '骑行',
+  basketball: '篮球',
+  badminton: '羽毛球',
+  gym: '健身房',
+  music: '听音乐',
+  custom: '自定活动',
+};
+export const titles = {
+  ...names,
+  long_walk: '校园大圈',
+  short_walk: '校园小圈',
+  walk_fixed: '校园散步',
+  pause: '小憩',
+  review: '整理笔记',
+};
+export const kinds = {
+  diary: '本机日记草稿',
+  review: '核对上次安排',
+  plan: '安排活动',
+  clarify: '补充条件',
+  listen: '倾听',
+  weather: '天气查询',
+  energy: '精力预测',
+  feedback: '确认反馈',
+  confirm: '核对反馈',
+  safety: '暂停安排',
+  blocked: '拒绝越权',
+};
+export const tools = {
+  forecast_energy: '精力预测',
+  plan_activity: '活动安排',
+  get_weather: '逐时天气',
+  record_feedback: '记录反馈',
+};
+export const engines = {
+  local: '本地处理',
+  deepseek: 'DeepSeek',
+  form: '条件表单',
+  fallback: '本地接管',
+  verified_template: '本机核验文本',
+};
+export const modes = { off: '关闭预测', light: '一题版', full: '六题版' };
+export const sources = { off: '天气关闭', live: '实时预报', clear: '情景 · 少雨', rain: '情景 · 有雨' };
+export const pages = { today: '今日安排', diary: '精力日记', logs: '运行记录', study: '模型对照' };
+export const activeTurn = (c) => c.current && c.turns.find((t) => t.plan?.id === c.current);
+const exampleLabels = {
+  pool: '游泳与组会',
+  walk: '散步与体感',
+  rain: '避开降雨',
+  study: '自习与独处',
+  empty: '首次使用',
+  partial: '日记缺项',
+};
+export const sampleInfo = {
+  pool: '在换洗、往返和组会之间留出时间。再试试提前开会。',
+  walk: '看全天预测如何改变路线，再用当下体感调整。',
+  rain: '逐小时查看情景预报，改选可行的室内活动。',
+  study: '优先满足独处意愿，并留出会前准备时间。',
+  empty: '没有任何日记，只按时间、天气和要求安排。',
+  partial: '昨晚没有填完六项，自动退回一题版。',
+};
+export const exampleList = () =>
+  `<p class="hint">示例均为虚构，固定在 2026 年 12 月 24 日。切换会重置示例对话和临时修改，不影响你的个人空间。</p><div class="example-list">${Object.entries(
+    exampleLabels,
+  )
+    .map(([k, v]) =>
+      act(
+        'example',
+        `<span><b>${v}</b><small>${sampleInfo[k]}</small></span>${icon('right')}`,
+        'example-option',
+        k,
+      ),
+    )
+    .join('')}</div>`;
+export function header(c, page) {
+  document.title = pages[page] + ' · 课间 CampusPause';
+  document.querySelector('#nav').innerHTML = Object.entries(pages)
+    .map(([k, v]) => `<a href="#${k}" ${page === k ? 'aria-current="page"' : ''}>${icon(k)}${v}</a>`)
+    .join('');
+  const demo = c.space === 'demo';
+  document.querySelector('#tools').innerHTML =
+    `<div class="segment" aria-label="数据空间">${['demo', 'personal'].map((s, i) => act('space', i ? '我的空间' : '体验示例', '', s, `aria-pressed="${i ? !demo : demo}"`)).join('')}</div>${ib('settings', 'gear', '设置与隐私')}`;
+}
+export function subhead(c, title, desc, action = '') {
+  return `<div class="page-head"><div><h1>${esc(title)}</h1><p>${esc(desc)}</p></div><div class="actions">${action}</div></div>`;
+}
+export function today(c, draft) {
+  const demo = c.space === 'demo',
+    t = activeTurn(c);
+  const city = c.facts.city || c.settings.city;
+  const details = `<span class="context">${icon('calendar', 16)}${dateLabel(c.day)}</span><i></i><span class="context">${icon('pin', 16)}${esc(city)}</span><i></i><span class="context">${esc(sources[c.settings.source])}</span>`;
+  const status = demo
+    ? act('examples', icon('grid', 16) + '切换示例' + icon('down', 15), 'inline-btn')
+    : act('settings', icon('sliders', 16) + '调整设置', 'inline-btn');
+  return `<div class="dayline"><div class="dayinfo"><h1>${demo ? '课间安排' : '我的安排'}</h1>${details}</div>
+    <div class="actions">${demo ? '<span class="muted demo-note">虚构日记与天气</span>' : `<span class="muted demo-note">${c.remember ? '本机保存日记与反馈' : '仅此会话'}</span>`}${status}</div></div>
+    <div class="desk">
+      <section class="card chat-panel" aria-label="活动对话">
+        <div class="chat-head row"><div class="agent-name"><span class="live-dot"></span><h2>活动助手</h2>
+        <span class="small">${c.settings.online ? 'DeepSeek 已启用' : '本地模式'}</span></div>
+        ${act('new', icon('plus', 16) + '新对话', 'ghost')}</div>
+        <div class="messages" id="messages" tabindex="0" aria-label="对话内容">
+        ${c.turns.length ? c.turns.map((r, i) => bubble(c, r, i)).join('') : emptyChat(c)}
+        </div>
+        <div class="bottom">${suggestions(c, t)}
+          <form id="composer" class="composer">
+            <textarea id="question" name="text" rows="2" maxlength="1000" placeholder="说说你有多少时间，想做点什么…" aria-label="输入安排或问题" required>${esc(draft)}</textarea>
+            <div class="row">${act('form', icon('sliders', 16) + '填写条件', 'compose-edit')}
+              <div class="sendrow"><span class="muted hint-enter">Enter 发送</span><button type="submit" class="send" aria-label="发送消息" title="发送消息">${icon('send', 20)}</button></div>
+            </div>
+          </form>
+        </div>
+      </section>
+      <div class="right-col" id="current-plan" tabindex="-1">${planCard(c, t)}${evidence(c, t)}</div>
+    </div>`;
+}
+
+function emptyChat(c) {
+  return `<div class="intro"><img width="45" height="45" src="/icon.svg" alt=""><h3>接下来有多久的空档？</h3><p>告诉我何时出发、最晚几点回来。也可以说说此刻的感受，或者先聊聊今天的事。</p>
+    ${c.space === 'personal' && c.settings.source === 'off' ? act('settings', icon('sun', 16) + '按需启用逐时天气', 'link') : ''}
+  </div>`;
+}
+function bubble(c, r, i) {
+  const showConfirm = r.kind === 'confirm' && r.for_plan === c.current;
+  const diaryButton = r.draft ? act('draft', icon('diary', 15) + '核对日记草稿', 'soft', r.id) : '';
+  const feedbackButton = showConfirm
+    ? act('feedback', icon('check', 14) + '核对并确认记录', 'soft', r.reason)
+    : '';
+  const detail = r.trace.length
+    ? act('trace', icon('branch', 15) + r.trace.length + ' 个工具' + icon('right', 13), 'chip', r.id)
+    : '';
+  const sub = `<div class="meta">${detail}<span>${engines[r.engine]} · ${r.ms >= 1000 ? (r.ms / 1000).toFixed(1) + ' s' : Math.max(1, Math.round(r.ms)) + ' ms'}</span></div>`;
+  const p = r.plan;
+  const shortcut =
+    p && p.id === c.current ? act('jump', '查看安排 ' + icon('down', 14), 'link mobile-link') : '';
+  return `<article class="dialogue"><div class="mine">${esc(r.question)}</div><div class="answer">
+    <img width="29" height="29" src="/icon.svg" alt="助手"><div class="response"><p>${esc(r.reply)}</p>${feedbackButton}${diaryButton}${sub}${shortcut}</div>
+  </div></article>`;
+}
+function suggestions(c, t) {
+  let items = [];
+  const f = c.facts;
+  if (!c.turns.length) items = ['现在有 40 分钟，想放松一下', '明天下午三点到四点想自习', '只想聊聊'];
+  else if (c.turns.at(-1).kind === 'safety') items = [];
+  else if (c.turns.at(-1).kind === 'clarify') items = ['现在有 40 分钟', '明天 17:00 到 18:00', '先听我说'];
+  else if (t?.plan.first.kind === 'swim') items = ['组会提前 20 分钟', '泳池没开，换一个', '改成室内自习'];
+  else if (t?.plan.first.kind === 'short_walk')
+    items = ['现在精神很好，想走大圈', '我想在室内休息', '换一个活动'];
+  else if (t?.plan.first.kind === 'long_walk')
+    items = ['有点累，想走小圈', '外面下雨了，重新安排', '换一个活动'];
+  else if (f.start && f.end) items = ['留出 10 分钟', '换个活动', '我现在有点累'];
+  else items = ['现在有 30 分钟，想放松', '看一下今天的精力预测'];
+  return items.length
+    ? `<div class="prompts">${items.map((q) => act('say', esc(q), 'quick', q)).join('')}</div>`
+    : '';
+}
+
+function planCard(c, t) {
+  const last = c.turns.at(-1);
+  if (!t) {
+    const none = last?.plan && !last.plan.first;
+    const note =
+      last?.kind === 'safety'
+        ? '已暂停活动安排'
+        : none
+          ? '这段时间不够用'
+          : last?.kind === 'feedback'
+            ? '反馈已记录'
+            : c.turns.some((r) => r.plan)
+              ? '等待重新安排'
+              : '这里会显示你的安排';
+    const prompt =
+      last?.kind === 'safety'
+        ? '请优先照顾自己的安全。'
+        : none
+          ? '试试缩短活动，或换一个时段。'
+          : last?.kind === 'clarify'
+            ? last.reply
+            : '可以用对话补充时间和活动，或直接填写条件。';
+    return `<section class="card no-plan"><div class="empty-hero">${scene('park')}</div><div><h2>${note}</h2><p>${esc(prompt)}</p>
+    ${last?.kind === 'safety' ? '' : act('form', icon('sliders', 16) + '填写活动条件', 'primary')}${none ? act('trace', '查看原因', 'link', last.id) : ''}</div></section>`;
+  }
+  const p = t.plan,
+    o = p.first,
+    b = p.backup;
+  const window = p.available + p.buffer;
+  const table = [
+    ['往返', o.travel, 'travel'],
+    ['准备与收尾', o.prep, 'prep'],
+    ['活动', o.duration, 'activity'],
+    ['机动', o.spare, 'spare'],
+    ['预留', p.buffer, 'reserve'],
+  ].filter((r) => r[1]);
+  const label = p.day === c.day ? '今日' : '明日';
+  const remaining = o.spare + p.buffer;
+  const limit = `<span class="time-tag">${icon('check', 14)}可按时返回</span>`;
+
+  const pieces = o.timeline
+    .map(
+      (e) =>
+        `<span class="stripe ${e.label === o.title ? 'activity' : ['去程', '返程'].includes(e.label) ? 'travel' : 'prep'}" style="flex:${e.minutes}" title="${esc(e.label)} · ${e.minutes} 分钟"></span>`,
+    )
+    .join('');
+  const backup = b
+    ? `<div class="alternate"><span class="mini-icon">${icon(b.kind.includes('walk') ? 'walk' : 'swap', 21)}</span>
+    <div><b>备选 · ${esc(b.title)}</b><small>共 ${b.total} 分钟　预计 ${b.return_at} 返回</small></div>
+    ${act('backup', '选这个' + icon('right', 14), 'ghost blue')}</div>`
+    : '';
+  return `<section class="card plan">
+    <div class="hero">${scene(o.kind, t.weather?.wet)}
+      <div class="hero-copy">
+        <div class="hero-eyebrow">${label}首选　${limit}</div>
+        <h2 class="${o.title.length > 9 ? 'long-title' : ''}">${esc(o.title)}</h2>
+        <p>${icon('clock', 17)}${p.start} – ${o.return_at}<i></i>共 ${o.total} 分钟</p>
+      </div>
+      ${ib('form', 'edit', '调整计划', '', 'edit-plan')}
+    </div>
+    <div class="plan-content">
+      <div class="row"><h3>时间分配</h3>${act('timeline', '逐段查看' + icon('right', 14), 'link')}</div>
+      <div class="budget" aria-label="空档共 ${window} 分钟">${pieces}${o.spare ? `<span class="stripe spare" style="flex:${o.spare}"></span>` : ''}${p.buffer ? `<span class="stripe reserve" style="flex:${p.buffer}"></span>` : ''}</div>
+      <div class="legend">${table.map(([key, n, cls]) => `<span><i class="${cls}"></i>${key} <b>${n}</b> 分</span>`).join('')}</div>
+      <div class="deadline">${icon('flag', 16)}<div>${p.end} 前返回<span>·</span>${remaining ? `还剩 <strong>${remaining} 分钟</strong>${p.buffer ? '（含预留 ' + p.buffer + ' 分钟）' : ''}` : '刚好赶上，没有余量'}</div></div>
+      ${backup}
+      <div class="plan-actions">${act('why', icon('info', 16) + '为什么这样排', 'secondary') + act('feedback', icon('check', 17) + '反馈执行情况', 'primary')}</div>
+    </div>
+  </section>`;
+}
+
+function evidence(c, t) {
+  const recent = c.turns.at(-1);
+  const e = recent?.kind === 'energy' ? recent.energy : t?.energy;
+  const w = recent?.kind === 'weather' ? recent.weather : t?.weather;
+  const eCaption = e
+    ? `${modes[e.mode]} · ${e.retrospective ? '补记回放' : e.observations + ' 天参照'}${e.fallback ? ' · 缺项' : ''}`
+    : c.settings.mode === 'off'
+      ? '可在日记中开启'
+      : '查看记录条件';
+  let weatherTitle = w?.ok
+    ? `${Math.min(...w.hours.map((h) => h.temp))}°${w.hours.length > 1 ? ' – ' + Math.max(...w.hours.map((h) => h.temp)) + '°' : ''}`
+    : w
+      ? '预报不可用'
+      : c.settings.source === 'off'
+        ? '未开启'
+        : '无需查询';
+  const wCaption = w?.ok
+    ? `${w.source === 'scenario' ? '情景' : '预报'} · 降水最高 ${Math.max(...w.hours.map((h) => h.rain))}%`
+    : w
+      ? '本轮未使用天气'
+      : '查看天气设置';
+  return `<section class="evidence" aria-label="本轮依据">
+    ${act(
+      'energy',
+      `<div class="e-label">${icon('energy', 16)}全天低精力概率${icon('right', 14)}</div>
+    <div class="e-main"><strong>${e ? pct(e.probability) : '未预测'}</strong>${e ? `<span class="tiny-bar"><i style="width:${e.probability * 100}%"></i></span>` : ''}</div>
+    <small>${eCaption}</small>`,
+      'card evidence-btn',
+      recent?.kind === 'energy' ? recent.id : t?.id || '',
+    )}
+    ${act(
+      'weather',
+      `<div class="e-label">${icon(w?.wet ? 'rain' : 'sun', 17)}${esc(w?.city || c.settings.city)}天气${icon('right', 14)}</div>
+    <div class="e-main"><strong>${weatherTitle}</strong></div><small>${wCaption}</small>`,
+      'card evidence-btn',
+      recent?.kind === 'weather' ? recent.id : t?.id || '',
+    )}
+  </section>`;
+}
+
+export function timeline(t) {
+  const p = t.plan,
+    o = p.first;
+  return `<p class="hint">${esc(dateLabel(p.day))} · ${p.start} – ${p.end}，共 ${p.available + p.buffer} 分钟</p>
+  <div class="steps">${o.timeline.map((x) => `<div class="step"><time>${x.start}</time><b>${esc(x.label)}</b><span>${x.minutes} 分钟</span></div>`).join('')}
+  <div class="step last"><time>${o.return_at}</time><b>返回</b><span>${o.spare} 分钟机动</span></div>
+  <div class="step last"><time>${p.end}</time><b>截止</b><span>${p.buffer ? '已预留 ' + p.buffer + ' 分钟' : '未另设预留'}</span></div></div>
+  <p class="note">${o.estimated?.length ? '按默认值估算的项目有' + o.estimated.map((k) => ({ duration: '活动时长', travel: '往返', prep: '准备和收尾' })[k]).join('、') + '。' : '活动、往返、准备与收尾时长均来自输入。'}${o.conditions.length ? esc(o.conditions.join('，')) + '。' : ''}往返、准备和收尾按两段均分，奇数分钟向后一段取整。可按实际情况调整。</p>
+  ${act('form', '修改时间与开销', 'primary wide')}`;
+}
+
+export function why(t) {
+  const p = t.plan,
+    o = p.first;
+  const context = t.trace.find((x) => x.tool === 'plan_activity')?.params || {};
+  const reason = {
+    diary: '已有当天的精力回顾，使用你的记录，不重新预测。',
+    feeling: '本轮出现了明确的当下体感，优先参考你的感受。',
+    preference: '优先尊重你指定的长短偏好。',
+    forecast: p.changed_by_model
+      ? '两条路线都来得及。预测达到 40% 提醒线，把较短的路线排在前面。'
+      : '预测达到提醒线，但没有改变前两项的顺序。',
+    standard: '满足你的时间和活动偏好后，按预设顺序排列。',
+  }[p.reason];
+  const blocked = p.excluded.slice(0, 5);
+  return `<h3>先检查时间和要求</h3><p>${esc(o.title)}需要 ${o.travel} 分钟往返、${o.prep} 分钟准备与收尾、${o.duration} 分钟活动。扣除 ${p.buffer} 分钟预留，空档还有 ${p.available} 分钟。</p>
+  ${context.company === 'solo' ? '<p>按独处意愿排除了需要同伴的活动。</p>' : ''}
+  ${o.conditions.length ? `<p class="note">${esc(o.conditions.join('，'))}。</p>` : ''}
+  ${blocked.length ? `<h3>未采用的选项</h3><ul>${blocked.map((a) => `<li>${esc(a.title)} · ${esc(a.reason)}</li>`).join('')}</ul>` : ''}
+  <h3>再决定先后顺序</h3><p>${reason}</p><div class="compare-row"><span>排序前</span><b>${p.standard_order.map((k) => titles[k]).join(' → ')}</b></div>
+  <div class="compare-row"><span>排序后</span><b>${p.options
+    .slice(0, 2)
+    .map((v) => titles[v.kind])
+    .join(' → ')}</b></div>
+  <p class="hint">全天预测不判断即时体力，也不决定能否运动。时长与路线是可编辑的计划假设。</p>${act('trace', '查看调用记录 ' + icon('right', 14), 'link', t.id)}`;
+}
+
+export function energyDetails(c, t) {
+  const e = t?.energy;
+  if (!e)
+    return `<p>${c.settings.mode === 'off' ? '日记预测未开启。' : c.diary.some((d) => d.day === c.day) ? '今天已有回顾，不再预测今天。' : '只有在已授权、有前一天记录、且需要评估时才会计算。'}无评分时也可以规划。</p>${act('diary', '打开精力日记', 'primary')}`;
+  return `<span class="eyebrow">${esc(e.day)} · ${modes[e.mode]} · ${e.backend === 'torch' ? 'PyTorch' : '本机 Python'}</span><div class="big-number">${pct(e.probability)}</div>
+    <p>当天结束时，把全天身体精力评为 1 或 2 分（满分 5 分）的估计概率。</p>
+    <div class="compare-row"><span>过去 28 天的有效参照</span><b>${e.observations} 天</b></div>
+    <div class="compare-row"><span>平滑后的个人基线</span><b>${pct(e.prior)}</b></div>
+    <div class="compare-row"><span>排序提醒线</span><b>40% · ${e.short_first ? '已达到' : '未达到'}</b></div>
+    <p class="note">${e.retrospective ? '包含目标日才补记的信息，仅供回放。' : ''}${e.fallback ? '昨天六题未填全，本轮改用一题版。' : ''}${e.observations < 7 ? '个人参照不足一周，请谨慎参考。' : ''}昨天单独输入，参照窗从前天向前计算。模型对个人日间波动的辨别有限，不能判断当下体力。</p>
+    ${act('diary', '查看日记', 'secondary')} ${act('study', '对照模型', 'primary')}`;
+}
+
+export function weatherDetails(c, t) {
+  const w = t?.weather;
+  if (!w)
+    return `<p>${c.settings.source === 'off' ? '天气服务已关闭。' : '本轮没有请求天气。室内活动可直接按时间安排。'}</p>${act('settings', '天气设置', 'primary')}`;
+  return `<p class="hint">${esc(w.city)} · ${esc(w.day)} · ${w.start} – ${w.end}</p>
+    ${w.ok ? `<div class="weather-list">${w.hours.map((h) => `<div class="weather-row">${icon(h.rain >= 50 || h.code >= 51 ? 'rain' : 'sun')}<b>${h.time}–${h.until}</b><span>${h.temp}℃</span><span>降水 ${h.rain}%</span><span>代码 ${h.code}</span></div>`).join('')}</div>` : '<p>未取得完整预报，无法判断是否有雨。</p>'}
+    <p class="note">${w.source === 'scenario' ? '示例天气由本机生成，与当天真实预报无关。' : '天气数据来自 <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>，按城市中心查询。'}气温取每段开始时的数值，降水取对应整小时。降水概率达到 50% 或天气代码达到 51 时优先室内。这是规划规则，无法保证实地天气。</p>
+    <p class="hint">处理于 ${esc(w.fetched_at.slice(0, 19).replace('T', ' '))}　UTC+8</p>${act('settings', '更改天气来源', 'secondary')}`;
+}
+
+const input = (name, type, value, attrs = '') =>
+  `<input name="${name}" type="${type}" value="${esc(value)}" ${attrs}>`;
+export const switcher = (name, title, caption, checked, disabled = false) => `<label class="switch-row">
+  <span><b>${title}</b><small>${caption}</small></span>
+  <input type="checkbox" name="${name}" role="switch" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}>
+</label>`;
+export const footer = (message = '保存') =>
+  `<div class="formfoot">${act('close', '取消', 'secondary')}<button type="submit" class="primary">${message}</button></div>`;
+
+export function formFields(c, item = null) {
+  const f = c.facts,
+    personal = c.space === 'personal';
+  const k = item?.kind,
+    walk = k?.includes('walk');
+  const kind = item ? (walk ? 'walk' : k) : f.activity || 'auto';
+  const pref = k === 'short_walk' ? 'short' : k === 'long_walk' ? 'long' : f.preference || 'auto';
+  const quick = personal && c.now > '22:50';
+  const start = f.start || (personal && !quick ? c.now : '17:00');
+  let end = f.end;
+  if (!end) {
+    const [h, m] = start.split(':').map(Number);
+    end = `${String(Math.min(h + 1, 23)).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  }
+  const num = (key, title, v) =>
+    label(
+      title,
+      input(
+        key,
+        'number',
+        v,
+        `inputmode="numeric" step="1" min="${key === 'duration' ? 1 : 0}" max="720" placeholder="自动"`,
+      ),
+    );
+  const override = !!item;
+  return `<form id="arrange" class="stack">
+    <div class="fields">
+    ${label('哪一天', select('when', { today: '今天', tomorrow: '明天' }, f.when || (quick ? 'tomorrow' : 'today')))}
+    ${label('首选活动', select('activity', names, kind))}
+    ${label('活动名称', input('custom_title', 'text', f.custom_title || '', 'maxlength="24" placeholder="如 社团布置"'), 'span-all custom-title')}
+    ${label('最早出发', input('start', 'time', start, 'required'))}
+    ${label('最晚返回', input('end', 'time', end, 'required'))}
+    ${num('duration', '活动时长（分）', walk && k !== 'walk_fixed' ? '' : (item?.duration ?? f.duration))}
+    ${num('buffer', '额外预留（分）', f.buffer ?? 0)}
+    ${num('travel', '往返合计（分）', item?.travel ?? f.travel)}
+    ${num('prep', '准备与收尾（分）', item?.prep ?? f.prep)}
+    </div>
+    <p class="micro" id="estimate">留空时按活动默认值计算。</p>
+    <div class="fields">
+    ${label('现在的体感', select('feeling', { unknown: '没有说明', good: '精神不错', tired: '有点累' }, f.feeling))}
+    ${label('路线偏好', select('preference', { auto: '没有偏好', short: '短一点', long: '常规长度' }, pref))}
+    ${label('同伴', select('company', { any: '均可', solo: '想独处', together: '希望结伴' }, f.company))}
+    ${label('场地', select('place', { any: '均可', inside: '只选室内', outside: '偏好室外' }, f.place))}
+    ${label('泳池状态', select('pool', { unknown: '尚未确认', open: '已确认开放', closed: '暂不可用' }, f.pool), 'pool-status span-all')}
+    </div>
+    <p class="micro">表单在本机重新计算。${override ? '已带入备选活动的时间。' : ''}填写的开销仅适用于所选活动。自定活动默认在室内进行。</p>
+    ${footer('计算安排')}</form>`;
+}
+
+export function settings(c) {
+  const s = c.settings,
+    demo = c.space === 'demo';
+  const opts = demo
+    ? { clear: '示例 · 少雨', rain: '示例 · 有雨', off: '关闭' }
+    : c.offline
+      ? { off: '已禁用联网' }
+      : { off: '关闭', live: 'Open-Meteo 逐时预报' };
+  const remote = c.remote_available
+    ? '启用后，每轮发送经基础遮盖的本轮消息、必要上下文和核验后的计划摘要（可能含预测概率），不发送原始日记表。可能产生费用。'
+    : c.offline
+      ? '启动时已禁用外部服务。'
+      : '本机未配置密钥。可以直接使用本地模式。';
+  return `<form class="stack" id="settings">
+    <p class="hint">当前是${demo ? '体验示例' : '个人空间'}。修改天气或预测设置会使之前的计划失效。</p>
+    <div class="fields">
+    ${label('所在城市', select('city', Object.fromEntries(c.cities.map((x) => [x, x])), s.city))}
+    ${label('天气来源', select('source', opts, s.source))}
+    ${label('全天精力预测', select('mode', { off: '不使用', light: '一题版 · 昨日身体精力与个人历史', full: '六题版 · 加入睡眠、专注、情绪、活动、社交' }, s.mode), 'span-all')}
+    </div>
+    <p class="micro">${demo ? '示例使用本地生成的天气。切换到我的空间可查询实际预报。' : '启用天气后，将城市中心坐标与日期发给 Open-Meteo，不发送精确位置和日记。'}预测在本机完成。</p>
+    ${switcher('online', '使用 DeepSeek 对话', remote, s.online, !c.remote_available)}
+    ${demo ? '' : switcher('remember', '本机保存日记和反馈', '保存在本机 SQLite 文件中，未加密。此浏览器以 Cookie 找回记录。关闭会删除已存副本，当前会话暂时保留。', c.remember)}
+    <p class="micro">聊天记录仅存于服务内存，重启或闲置 8 小时后清除。不要输入姓名、账号等隐私内容。${demo ? '' : '清理浏览器前请在此删除本机记录。'}</p>
+    ${demo ? '' : act('erase', '清空个人数据', 'link destructive')}
+    ${footer('保存设置')}</form>`;
+}
+export function feedbackForm(t, reason) {
+  const p = t.plan,
+    map = { first: p.first.title };
+  if (p.backup) map.backup = p.backup.title;
+  return `<form id="feedback" class="stack">
+   ${label('实际尝试的安排', select('choice', map, 'first'))}
+   ${label('执行结果', select('reason', { '': '请选择', ...feedback }, reason || '', 'required'))}
+   <p class="note">反馈与当前安排绑定。只影响本次对话的后续建议，不修改精力日记或训练标签。</p>
+   <input type="hidden" name="plan_id" value="${esc(p.id)}">
+   ${footer('确认记录')}</form>`;
+}
+
+const qNames = {
+  q4: '身体精力',
+  q2: '睡眠质量',
+  q3: '专注程度',
+  q5: '情绪精力',
+  q6_7: '身体活动时长',
+  q6_6: '社交时长',
+};
+const bins = {
+  '': '未填写',
+  1: '无',
+  2: '不足 1 小时',
+  3: '1 到 2 小时',
+  4: '2 到 4 小时',
+  5: '4 到 8 小时',
+  6: '超过 8 小时',
+};
+const scores = { '': '未填写', 1: '1 · 很低', 2: '2 · 较低', 3: '3 · 一般', 4: '4 · 较高', 5: '5 · 很高' };
+export function diaryDraft(c, row) {
+  const found = c.diary.find((r) => r.day === row.day);
+  return (
+    '<p class="note">只在本机提取明确的分数与时长。' +
+    (found ? '该日已有记录，未提及的项目沿用原值。' : '未识别或互相矛盾的字段留空。') +
+    '请逐项核对。</p>' +
+    dailyForm(c, { ...found, ...row }, true)
+  );
+}
+function dailyForm(c, row, isDraft = false) {
+  const filled = !!c.diary.find((v) => v.day === row.day);
+  return `<form id="diary" class="stack"><div class="row"><h2>${filled ? '编辑回顾' : '记录一天'}</h2>${isDraft ? '' : act('day', '昨天', 'link', c.yesterday)}</div>
+    ${label('回顾日期', input('day', 'date', row.day, `min="1900-01-01" max="${c.day}" ${isDraft ? 'readonly' : ''} required`))}
+    <fieldset><legend>全天身体精力</legend><div class="rating">${['很低', '较低', '一般', '较高', '很高'].map((v, i) => `<label><input type="radio" name="q4" value="${i + 1}" ${row.q4 === i + 1 ? 'checked' : ''} required><span>${i + 1}<small>${v}</small></span></label>`).join('')}</div></fieldset>
+    <details ${c.settings.mode === 'full' || row.q2 ? 'open' : ''} class="optional"><summary>补充五项 <small>选填，用于六题版</small></summary>
+      <div class="fields">${Object.entries(qNames)
+        .slice(1)
+        .map(([k, v]) =>
+          label(v, select(k, k.startsWith('q6') ? bins : scores, row[k] || ''), k === 'q5' ? 'span-all' : ''),
+        )
+        .join('')}</div>
+    </details>
+    <p class="micro">请在一天结束后回顾全天。当天补记后，对当天的预测仅供回放。缺项可留空。保存会使旧安排失效。</p>
+    <div class="formfoot">${filled && !isDraft ? act('delete', '删除这天', 'ghost destructive', row.day) : ''}<button class="primary" type="submit">${filled ? '更新回顾' : '保存回顾'}</button></div>
+  </form>`;
+}
+function chart(c) {
+  const n = 14,
+    days = Array.from({ length: n }, (_, i) => dateShift(c.day, i - n + 1));
+  return `<div class="bars">${days
+    .map((d, i) => {
+      const row = c.diary.find((r) => r.day === d);
+      return act(
+        'day',
+        `<span class="track"><span class="height ${row && row.q4 <= 2 ? 'low' : ''}" style="height:${row ? row.q4 * 19 : 2}%"><small>${row?.q4 || '–'}</small></span></span><span>${d.slice(-2)}</span>`,
+        'bar-button',
+        d,
+        `aria-label="${d} ${row ? row.q4 + ' 分' : '未填'}"`,
+      );
+    })
+    .join('')}</div>`;
+}
+export function diaryPage(c, chosen) {
+  const day = chosen || c.yesterday,
+    row = c.diary.find((v) => v.day === day) || { day };
+  const history = c.diary
+    .map(
+      (r) =>
+        `<tr><td>${r.day}</td>${Object.keys(qNames)
+          .map((k) => `<td>${r[k] ?? '–'}</td>`)
+          .join('')}<td>${ib('day', 'edit', '编辑 ' + r.day, r.day)}</td></tr>`,
+    )
+    .join('');
+  return (
+    subhead(
+      c,
+      '精力日记',
+      c.space === 'demo'
+        ? '当前是虚构记录，编辑不会写入个人空间。'
+        : '每天填一题即可。补齐五项后可尝试综合预测。',
+      act('settings', icon('sliders', 16) + modes[c.settings.mode], 'secondary') +
+        act('day', icon('plus', 15) + '记录今天', 'primary', c.day),
+    ) +
+    `<div class="diary-layout">
+    <section class="card edit-day" id="editor">${dailyForm(c, row)}</section>
+    <div class="history">
+      <section class="card padded"><div class="row"><h2>近 14 天的身体精力</h2><span class="small">1 – 5 分</span></div>
+        ${chart(c)}
+        <div class="row chart-key"><span>橙色表示 1–2 分，空白表示未填</span><span>共 ${c.diary.length} 天</span></div></section>
+      <section class="card padded history-table"><div class="row"><h2>全部回顾</h2>${act('predict', '查看全天预测' + icon('right', 14), 'link')}</div>
+        ${history ? `<div class="overflow"><table><thead><tr><th>日期</th><th>身体</th><th>睡眠</th><th>专注</th><th>情绪</th><th>活动</th><th>社交</th><th></th></tr></thead><tbody>${history}</tbody></table></div>` : '<p class="hint">还没有日记。从昨天的回顾开始吧。</p>'}
+        <p class="micro">活动、社交为时长档位 1–6。其他为自评 1–5 分。缺项显示为短横线。${c.remember ? '本机保存已开启。' : '记录只在当前会话留存。'}</p>
+      </section>
+      ${
+        c.feedback.length
+          ? `<section class="card padded"><h2>活动反馈</h2>${[...c.feedback]
+              .reverse()
+              .map(
+                (v) =>
+                  `<div class="compare-row"><span>${esc(v.at.slice(0, 10))} · ${titles[v.activity]}</span><b>${feedback[v.reason]}</b></div>`,
+              )
+              .join('')}</section>`
+          : ''
+      }
+    </div></div>`
+  );
+}
+
+export function exportLog(c) {
+  // No free text, city, notes, or individual answers in the exported diagnostics.
+  return {
+    format: 1,
+    scope: c.space,
+    events: c.turns.map((t) => ({
+      id: t.id,
+      at: t.at,
+      kind: t.kind,
+      ms: t.ms,
+      engine: t.engine,
+      remote: t.remote,
+      tools: t.trace.map((x) => ({
+        tool: x.tool,
+        id: x.id,
+        at: x.at,
+        ok: x.ok,
+        ms: x.ms,
+        attempts: x.attempts,
+        params: Object.fromEntries(
+          Object.entries(x.params).filter(([k]) =>
+            ['mode', 'source', 'activity', 'when', 'energy_id', 'weather_id', 'plan_id', 'choice'].includes(
+              k,
+            ),
+          ),
+        ),
+      })),
+    })),
+  };
+}
+export function traceDetail(t) {
+  if (!t) return '<p class="hint">这段对话还没有运行记录。</p>';
+  const meta = t.remote;
+  const proposal = meta
+    ? `<div class="note"><b>DeepSeek · ${meta.calls} 次请求</b><p>原始提议　${esc(meta.proposed.map((x) => tools[x] || x).join(' → ') || '无工具')}</p>
+    <p>实际使用　${esc(meta.executed.map((x) => tools[x] || x).join(' → ') || '无工具')}</p>
+    ${meta.issues.length ? `<small>核验记录　${meta.issues.map((v) => esc(v.stage + ' / ' + v.reason)).join('，')}</small>` : ''}</div>`
+    : '';
+  return `<div class="detail"><span class="eyebrow">${engines[t.engine]} · ${t.ms} ms</span>
+    <h3>${esc(t.question)}</h3><p class="hint">${esc(t.at.slice(0, 19).replace('T', ' '))}　UTC+8 · ${esc(t.id)}</p>${proposal}
+    <div class="trace-list">${
+      t.trace
+        .map(
+          (x, i) => `<div class="trace-step">
+      <span class="num">${i + 1}</span>
+      <div><div class="row"><strong>${tools[x.tool]}</strong><small class="${x.ok ? 'ok' : 'err'}">${x.ok ? '成功' : '未取得结果'} · ${x.ms} ms</small></div>
+      <p>${esc(x.summary)}</p>
+      <details><summary>${esc(x.tool)}　${esc(x.id)}</summary>
+      <pre>${esc(JSON.stringify({ at: x.at, ...x.params, attempts: x.attempts }, null, 2))}</pre></details></div></div>`,
+        )
+        .join('') || '<p>这一步未调用工具。</p>'
+    }</div>
+    <div class="note">${esc(t.reply)}</div></div>`;
+}
+
+export function logPage(c, id) {
+  const turns = [...c.turns].reverse(),
+    t = turns.find((x) => x.id === id) || turns[0];
+  return (
+    subhead(
+      c,
+      '运行记录',
+      '本次会话最近 60 轮。耗时包含工具调用，不含浏览器绘制。',
+      act('export', icon('save', 16) + '导出简化记录', 'secondary') +
+        act('archive', icon('branch', 15) + '验证回放', 'primary'),
+    ) +
+    `<div class="log-layout"><section class="card log-rows">${turns.map((r, i) => act('chooseTrace', `<div class="row"><b>${kinds[r.kind]}</b><small>${r.at.slice(11, 19)}</small></div><span>${esc(r.question)}</span><small>${r.trace.length} 个工具 · ${engines[r.engine]}</small>`, 'log-select ' + (t.id === r.id ? 'selected' : ''), r.id)).join('') || '<p class="padded">暂无记录</p>'}</section>
+   <section class="card padded">${traceDetail(t)}</section></div>
+   <p class="micro">简化记录不含聊天原文、具体位置、日记分数或预测概率。仍包含时间、工具名、活动类型和运行编号，请只在需要时分享。</p>`
+  );
+}
+
+const light = 'residual_Q1_28_day',
+  full = 'residual_F6_28_day';
+const modelNames = {
+  rule_constant: '常数概率',
+  rule_yesterday: '仅看昨天',
+  rule_smooth7: '七日平滑',
+  lr_F6_28_day: '逻辑回归 · 六题 28 天',
+  'tree_F6-H_28_day': '树模型 · 六题历史 28 天',
+  mlp_F6: '基础神经网络 · 六题',
+  residual_B3_28_day: '残差网络 · 三题',
+  [light]: '残差网络 · 一题',
+  [full]: '残差网络 · 六题',
+};
+const labModes = { off: '关闭预测', smooth: '七日平滑', light: '一题版', three: '三题对照', full: '六题版' };
+const scenarios = { first: '无额外要求', override: '现在精神好', tired: '现在有点累', wet: '预报有雨' };
+function reliability(ds, choice) {
+  const rows = ds.reliability[choice.model]
+    .map((r) => {
+      const band = `${Math.round(100 * r.left)}–${Math.round(100 * r.right)}%`;
+      const support = `${r.people} 人 · ${r.n.toLocaleString('en-US')} 对`;
+      return `<div class="cal-row">
+      <div><b>${band}</b><small>${support}</small></div>
+      ${
+        r.n
+          ? `<div class="cal-lines" aria-hidden="true"><i style="width:${100 * r.predicted}%"></i><i style="width:${100 * r.observed}%"></i></div>
+      <div class="cal-values"><span><span class="sr-only">平均预测 </span>${pct(r.predicted)}</span><span><span class="sr-only">实际比例 </span>${pct(r.observed)}</span></div>`
+          : '<span>无记录</span>'
+      }</div>`;
+    })
+    .join('');
+  return `<section class="card padded lab">
+    <div class="row"><h2>预测概率与实际比例相符吗？</h2>
+    <span class="badge">${choice.model === light ? '一题版' : '六题版'} · ${choice.scheme === 'time' ? '按日期前推' : '按人分组五折'}</span></div>
+    <p class="hint">按预测值每 10 个百分点分组。比较同一组里模型给出的平均概率和实际出现低精力的比例。两条线越接近，说明这组的平均预测与观察结果越一致。当前校准误差 ECE 为 ${pct(ds.scores[choice.model].ece)}。</p>
+    <div class="cal-key"><span>平均预测</span><span>实际比例</span></div>
+    <div class="calibration">${rows}</div>
+    <p class="micro">人数与相邻日对数为原始计数，比例沿用开发集逐人等权的口径。一个人可能出现在多组。两端的样本通常较少，不能把某一组的结果当作个人保证。切换上方的验证方式和提醒模型可以更新此图。</p>
+    </section>`;
+}
+
+export function studyPage(c, study, choice) {
+  const ds = study[choice.scheme];
+  const one = ds.scores[light],
+    six = ds.scores[full];
+  const replay = choice.snapshot || study.replay[choice.profile][choice.score - 1];
+  const col = choice.situation;
+  const list = Object.entries(ds.scores).filter(([k]) => choice.all || Object.hasOwn(modelNames, k));
+  list.sort(
+    (a, b) => (a[1][choice.metric] - b[1][choice.metric]) * (choice.metric === 'within_auc' ? -1 : 1),
+  );
+  const numbers = list
+    .map(
+      ([
+        k,
+        v,
+      ]) => `<tr class="${[light, full].includes(k) ? 'highlight' : ''}"><td title="${esc(k)}">${esc(modelNames[k] || k)}</td>
+  <td>${v.brier.toFixed(5)}</td><td>${v.within_auc.toFixed(3)}</td><td>${v.ece.toFixed(4)}</td><td>${v.log_loss.toFixed(4)}</td></tr>`,
+    )
+    .join('');
+  const thresholds = ds.thresholds[choice.model];
+  const current =
+    thresholds.find((x) => x.threshold === choice.threshold) || thresholds.find((x) => x.threshold === 0.4);
+  const rows = Object.entries(labModes)
+    .map(([key, v]) => {
+      const r = replay[key],
+        title = titles[r[col]];
+      return `<div class="sim"><div class="row"><b>${v}</b>${r.p !== null ? `<span>${pct(r.p)}</span>` : '<span>无评分</span>'}</div>
+       <div class="line-track">${r.p !== null ? `<i style="width:${r.p * 100}%"></i>` : ''}</div>
+       <strong>${title}</strong><small>预计 ${r.returns[col]} 返回</small></div>`;
+    })
+    .join('');
+  return (
+    subhead(c, '模型对照', '使用固定的虚构日记做可重复对照。这里的修改不会影响你的安排。') +
+    `<section class="card padded lab"><div class="row"><h2>同一个空档，谁会改变建议？</h2><span class="badge">17:00 – 18:00 · 散步</span></div>
+      <div class="lab-fields">${label('更早 14 天', select('profile', { low: '低精力较多', steady: '低精力较少' }, choice.profile))}
+      ${label('昨天的身体精力', select('score', { 1: '1 分', 2: '2 分', 3: '3 分', 4: '4 分', 5: '5 分' }, choice.score))}
+      ${label('现在的情况', select('situation', scenarios, choice.situation))}</div>
+      <div class="control-header"><b>昨天的其余五项</b>${act('resetInputs', '恢复示例', 'link')}</div>
+      <div class="control-fields">${['q2', 'q6_7', 'q3', 'q5', 'q6_6']
+        .map((k) => {
+          const possible = { ...(k.startsWith('q6') ? bins : scores) };
+          delete possible[''];
+          return label(qNames[k], select(k, possible, choice[k]));
+        })
+        .join('')}</div>
+      <div class="sim-grid predictions">${rows}</div>
+      <p class="micro">蓝条表示全天低精力的预测概率，刻线为 40%。一题版读取身体精力，三题对照加上睡眠和活动时长，六题版再加入专注、情绪和社交时长。试着只改变情绪，再比较三项预测。</p>
+      <details><summary>查看输入与计算过程</summary><p class="hint">从早到晚的 15 天身体精力　${replay.q4.join(' · ')}。最后一项为昨天。一题版与六题版使用同一套本地推断程序。三题对照读取预先用该模型算好的 300 组虚构组合，五种方式使用同一规划器。这里只展示输入变化引发的模型响应，不能推断因果关系。</p></details>
+    </section>
+    <section class="card padded lab"><div class="row"><h2>开发集表现</h2>${select('scheme', { group: '按人分组五折', time: '按日期前推' }, choice.scheme, 'aria-label="验证方式"')}</div>
+    <p class="hint">${ds.people} 人 · ${ds.pairs.toLocaleString('en-US')} 对相邻日 · ${ds.low.toLocaleString('en-US')} 次低精力 · 逐人等权 · 未使用封存组</p>
+    <p class="note">一题版 Brier 为 ${one.brier.toFixed(5)}，六题版为 ${six.brier.toFixed(5)}。两者接近。网络比常数基率更能区分总体风险，对同一个人哪天更累的辨别能力有限。默认一题，减少记录负担。</p>
+    <div class="row tablebar"><label>排序 ${select('metric', { brier: 'Brier 从低到高', within_auc: '个人内 AUC 从高到低', ece: '校准误差从低到高', log_loss: '对数损失从低到高' }, choice.metric)}</label>
+    ${act('allModels', choice.all ? '只看代表模型' : '查看全部 106 种方法', 'link')}</div>
+    <div class="overflow"><table><thead><tr><th>方法</th><th>Brier ↓</th><th>个人内 AUC ↑</th><th>ECE ↓</th><th>对数损失 ↓</th></tr></thead><tbody>${numbers}</tbody></table></div>
+    <details><summary>如何看这些指标</summary><p class="hint">Brier 是预测概率与 0/1 标签的平均平方误差。个人内 AUC 比较同一个人的低精力日和普通日，只对两类标签都有的人计算，0.5 接近随机排序。ECE 衡量分箱概率与实际低精力率的差距。对数损失对自信的错误惩罚更大。这些指标只评价精力预测，不能证明建议有效。</p></details></section>
+    <section class="card padded lab"><div class="row"><h2>提醒线的取舍</h2>${select('model', { [light]: '一题版', [full]: '六题版' }, choice.model, 'aria-label="阈值模型"')}</div>
+    <div class="thresholds">${thresholds.map((x) => act('threshold', Math.round(x.threshold * 100) + '%', x.threshold === current.threshold ? 'primary' : 'secondary', x.threshold)).join('')}</div>
+    <div class="sim-grid">${[
+      ['触发比例', pct(current.trigger)],
+      ['精确率', pct(current.precision)],
+      ['召回率', pct(current.recall)],
+      ['模拟代价', current.cost.toFixed(4)],
+    ]
+      .map(([a, b]) => `<div class="sim"><span>${a}</span><strong>${b}</strong></div>`)
+      .join('')}</div>
+    <p class="micro">精确率指被提醒的日子中，实际低精力的比例。召回率指所有低精力日中被提醒的比例。假设误报代价为 1、漏报为 1.5，取 1 ÷ (1 + 1.5) = 40% 作为排序提醒线。这里只做比较，不会修改使用中的阈值。</p></section>` +
+    reliability(ds, choice)
+  );
+}
+
+export function archivePage(pack, source, record, ordinal) {
+  const a = pack.summary;
+  const initial = source === 'online',
+    fixed = source === 'retest';
+  const r = pack.runs[record] || pack.runs[0];
+  const step = r.turns[ordinal] || r.turns[0];
+  const tabs = Object.fromEntries(
+    pack.runs.map((item, i) => [
+      i,
+      item.case + ' · ' + item.name + (item.repeat ? '　复跑 ' + item.repeat : '　首轮'),
+    ]),
+  );
+  const caption = initial
+    ? '真实 DeepSeek 调用，使用虚构人物和情景天气。首轮第 01 题失败，修复前的输出原样保留。'
+    : fixed
+      ? '只复测了原先失败的第 01 题，共执行三次。没有重新跑整套在线测试。'
+      : '使用真实模型权重、内置情景天气与本地对话。故障题会主动模拟服务不可用。';
+  return (
+    subhead(
+      null,
+      '验证回放',
+      '这些记录来自固定的虚构任务。查看时不会联网或向个人空间写入内容。',
+      act('backToLive', icon('back', 16) + '本次会话', 'secondary'),
+    ) +
+    `<section class="card padded lab">
+      <div class="row archive-select">
+        ${label('记录来源', select('suite', { offline: '离线完整验证', online: 'DeepSeek 首轮验证', retest: 'DeepSeek 修复后单题复测' }, source))}
+        ${label('任务和轮次', select('sample', tabs, record))}
+      </div>
+      <div class="sim-grid">${[
+        ['首轮通过', a.success + ' / ' + a.unique],
+        ['首轮工具链正确', a.correct_tools + ' / ' + a.turns],
+        ['复跑通过', a.repeat_success + ' / ' + a.repeated],
+        ['首轮中位耗时', a.median_ms + ' ms'],
+      ]
+        .map(([k, v]) => `<div class="sim"><span>${k}</span><strong>${v}</strong></div>`)
+        .join('')}</div>
+      <p class="micro">${caption}${initial ? ' 20 轮请求了大模型，其中 12 轮原始工具序列符合任务期望。上表展示的是程序核验和回退后的结果。' : ''}</p>
+    </section>
+    <div class="log-layout"><section class="card log-rows">
+      ${r.turns
+        .map((t, i) =>
+          act(
+            'reviewStep',
+            `<div class="row"><b>第 ${i + 1} 步 · ${kinds[t.kind]}</b>
+        <small class="${t.errors.length ? 'err' : 'ok'}">${t.errors.length ? '未通过' : '通过'}</small></div>
+        <span>${esc(t.question)}</span><small>${t.trace.length} 个工具 · ${engines[t.engine]}</small>`,
+            'log-select ' + (i === ordinal ? 'selected' : ''),
+            i,
+          ),
+        )
+        .join('')}
+      ${initial && r.case === '01' ? act('fixedCase', '查看修复后复测 ' + icon('next', 16), 'link recheck') : ''}
+    </section>
+    <section class="card padded">
+    ${step.errors.length ? `<p class="error">这轮没有按要求查询天气，首选也不符合预期。泳池在室内，不能由此推出用户只接受室内活动。</p>` : ''}
+    ${traceDetail(step)}</section></div>`
+  );
+}

@@ -1,0 +1,38 @@
+{
+  "population": "development only, unchanged V5.1 person-date keys and folds",
+  "windows": [
+    7,
+    14,
+    28
+  ],
+  "anchor": "D-W-1 through D-2, Q4<=2, shrink to current fit rows' rate, D-1 enters separately",
+  "smoothing": 3,
+  "short": "unchanged D-8 through D-2 short features plus D-1. Direct and residual use the same logit of the prior and coverage.",
+  "groups": [
+    "Q1",
+    "B3",
+    "F6",
+    "F6-H"
+  ],
+  "comparisons": [
+    "weighted vs date on original MLP",
+    "residual vs direct on identical features",
+    "7 vs 14 vs 28 calendar days",
+    "same-input logistic regression and tree",
+    "prior-only and recent proportion through D-1"
+  ],
+  "weighting": "BCE by date or 1/n_i rescaled to mean 1 in each fit. All other transforms, stopping, validation and calibration unchanged.",
+  "primary": "paired change in person-weighted calibrated Brier of 28-day residual with date BCE vs original MLP for Q1 and F6, joint stability checked by forward validation",
+  "selection": "select Q1 and full-input neural candidates separately. Use smallest worst absolute Brier gap to the family best over group and time. Include original MLP. Within 0.0002 of minimal worst gap, prefer lower maximum ECE, then shorter window. Compare against matched B3, rules and classical controls. Use Q1 as low-burden default. Full mode only with explicit complete inputs and evidence of additional ranking or probability quality.",
+  "loss": "planning simulation only, equal-person FP + 1.5 FN. Default p >= 0.40. Switch only if a common alternative reduces the paired loss with 95% intervals above zero for both schemes and both modes. Audit equal cost and double FN cost too.",
+  "thresholds": [
+    0.3,
+    0.35,
+    0.4,
+    0.45,
+    0.5,
+    0.6
+  ],
+  "refit": "per-seed median selected epoch across outer group folds, recalibrate from group OOF raw probabilities, refit on development only",
+  "additional": "Diagnostic paired intervals from 2000 person resamples conditional on existing predictions. Exploratory after selection. Cleaning and sparse-history checks are diagnostics, not further tuning."
+}

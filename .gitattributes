@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+*.png binary
+models/energy/*.json -text
+checks/scenarios.json -text
+results/**/*.csv -text
