@@ -48,6 +48,9 @@ class ConsentEdges(unittest.TestCase):
                     masked = redact(text)
                     self.assertNotRegex(masked, "513|627|５１３|６２７")
                     t = self.say(text)
+                    # Also catch a stale, identical disclosure in both runs.
+                    # Only the deliberately colliding test id is exempt.
+                    self.assertNotRegex(str(t).replace("-29513f09f5", ""), "513|627|５１３|６２７")
                     self.assertEqual(t["question"], masked)
                     self.assertIn("已隐藏", masked)
                     self.assertFalse(self.bot.provider.mock_calls)
