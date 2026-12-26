@@ -133,7 +133,7 @@ def reading_grid():
 
 def evaluate():
     result = assess.evaluate(extended=True)
-    audit = inspect_pack(result, "offline_v2")
+    audit = inspect_pack(result, "offline_v6")
     summary = result["summary"]
     fixed = {
         k: summary[k]

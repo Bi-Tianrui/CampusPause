@@ -31,7 +31,9 @@ jobs:
       - name: Test offline application
         run: python -m unittest discover -s checks -v
       - name: Validate saved evidence and replay synthetic tasks
+        shell: bash
         run: |
+          set -eu
           python -m scripts.rebuild
           python -m scripts.review_examples
           python -m scripts.assess --extended
