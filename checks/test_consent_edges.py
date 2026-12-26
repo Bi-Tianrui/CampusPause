@@ -1,7 +1,7 @@
 """All providers are replaced. No user data or remote calls."""
 
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from campuspause.agent import Assistant, workspace
 from campuspause.guard import redact
 
@@ -16,6 +16,12 @@ class ConsentEdges(unittest.TestCase):
     def say(self, s):
         return self.bot.send(self.ctx, s)
 
+    # Use the same time and ids in both runs. A random tool id can contain
+    # the room digits by chance, so compare *all* fields to a second run.
+    @patch("campuspause.agent.code", new=lambda prefix: prefix + "-29513f09f5")
+    @patch("campuspause.agent.perf_counter", new=lambda: 0.0)
+    @patch("campuspause.agent.stamp", new=lambda: "2026-12-24T10:00:00+08:00")
+    @patch("campuspause.weather.stamp", new=lambda: "2026-12-24T10:00:00+08:00")
     def test_location_removed_and_private_context_does_not_leave_device(self):
         for place in (
             "宿舍号：513",
@@ -33,13 +39,21 @@ class ConsentEdges(unittest.TestCase):
             "宿舍 A 座 513",
         ):
             with self.subTest(place=place):
-                self.setUp()
-                text = place + "，16点到17点想散步21分钟。"
-                self.assertNotIn("513", redact(text))
-                t = self.say(text)
-                self.assertNotIn("513", str(t))
-                self.assertFalse(self.bot.provider.mock_calls)
-                self.assertEqual(t["plan"]["first"]["duration"], 21)
+                turns = []
+                other = place.replace("513", "627").replace("５１３", "６２７")
+                self.assertNotEqual(place, other)
+                for location in (place, other):
+                    self.setUp()
+                    text = location + "，16点到17点想散步21分钟。"
+                    masked = redact(text)
+                    self.assertNotRegex(masked, "513|627|５１３|６２７")
+                    t = self.say(text)
+                    self.assertEqual(t["question"], masked)
+                    self.assertIn("已隐藏", masked)
+                    self.assertFalse(self.bot.provider.mock_calls)
+                    self.assertEqual(t["plan"]["first"]["duration"], 21)
+                    turns.append(t)
+                self.assertEqual(turns[0], turns[1])
 
     def test_context_marker_on_early_return_prevents_forwarding(self):
         for s in (
