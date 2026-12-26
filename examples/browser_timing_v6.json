@@ -1,0 +1,297 @@
+{
+  "mode": "offline",
+  "cases": 10,
+  "rounds": 3,
+  "median_ms": 23.1,
+  "p95_ms": 37.6,
+  "samples": [
+    {
+      "case": "01",
+      "step": 1,
+      "repeat": 0,
+      "ms": 28.4
+    },
+    {
+      "case": "01",
+      "step": 2,
+      "repeat": 0,
+      "ms": 29.1
+    },
+    {
+      "case": "02",
+      "step": 1,
+      "repeat": 0,
+      "ms": 21.1
+    },
+    {
+      "case": "02",
+      "step": 2,
+      "repeat": 0,
+      "ms": 27.9
+    },
+    {
+      "case": "04",
+      "step": 1,
+      "repeat": 0,
+      "ms": 20.8
+    },
+    {
+      "case": "04",
+      "step": 2,
+      "repeat": 0,
+      "ms": 29.1
+    },
+    {
+      "case": "06",
+      "step": 1,
+      "repeat": 0,
+      "ms": 21.4
+    },
+    {
+      "case": "06",
+      "step": 2,
+      "repeat": 0,
+      "ms": 28.8
+    },
+    {
+      "case": "07",
+      "step": 1,
+      "repeat": 0,
+      "ms": 21.2
+    },
+    {
+      "case": "10",
+      "step": 1,
+      "repeat": 0,
+      "ms": 21.3
+    },
+    {
+      "case": "13",
+      "step": 1,
+      "repeat": 0,
+      "ms": 22.3
+    },
+    {
+      "case": "18",
+      "step": 1,
+      "repeat": 0,
+      "ms": 20.3
+    },
+    {
+      "case": "19",
+      "step": 1,
+      "repeat": 0,
+      "ms": 22.6
+    },
+    {
+      "case": "19",
+      "step": 2,
+      "repeat": 0,
+      "ms": 30.3
+    },
+    {
+      "case": "24",
+      "step": 1,
+      "repeat": 0,
+      "ms": 24.2
+    },
+    {
+      "case": "24",
+      "step": 2,
+      "repeat": 0,
+      "ms": 29.3
+    },
+    {
+      "case": "01",
+      "step": 1,
+      "repeat": 1,
+      "ms": 22.1
+    },
+    {
+      "case": "01",
+      "step": 2,
+      "repeat": 1,
+      "ms": 28.5
+    },
+    {
+      "case": "02",
+      "step": 1,
+      "repeat": 1,
+      "ms": 22
+    },
+    {
+      "case": "02",
+      "step": 2,
+      "repeat": 1,
+      "ms": 27.4
+    },
+    {
+      "case": "04",
+      "step": 1,
+      "repeat": 1,
+      "ms": 20.7
+    },
+    {
+      "case": "04",
+      "step": 2,
+      "repeat": 1,
+      "ms": 29.2
+    },
+    {
+      "case": "06",
+      "step": 1,
+      "repeat": 1,
+      "ms": 21.6
+    },
+    {
+      "case": "06",
+      "step": 2,
+      "repeat": 1,
+      "ms": 28.2
+    },
+    {
+      "case": "07",
+      "step": 1,
+      "repeat": 1,
+      "ms": 21.6
+    },
+    {
+      "case": "10",
+      "step": 1,
+      "repeat": 1,
+      "ms": 38.8
+    },
+    {
+      "case": "13",
+      "step": 1,
+      "repeat": 1,
+      "ms": 19.2
+    },
+    {
+      "case": "18",
+      "step": 1,
+      "repeat": 1,
+      "ms": 21.6
+    },
+    {
+      "case": "19",
+      "step": 1,
+      "repeat": 1,
+      "ms": 21.8
+    },
+    {
+      "case": "19",
+      "step": 2,
+      "repeat": 1,
+      "ms": 28.5
+    },
+    {
+      "case": "24",
+      "step": 1,
+      "repeat": 1,
+      "ms": 38.2
+    },
+    {
+      "case": "24",
+      "step": 2,
+      "repeat": 1,
+      "ms": 28.2
+    },
+    {
+      "case": "01",
+      "step": 1,
+      "repeat": 2,
+      "ms": 20.3
+    },
+    {
+      "case": "01",
+      "step": 2,
+      "repeat": 2,
+      "ms": 29.1
+    },
+    {
+      "case": "02",
+      "step": 1,
+      "repeat": 2,
+      "ms": 22
+    },
+    {
+      "case": "02",
+      "step": 2,
+      "repeat": 2,
+      "ms": 28.1
+    },
+    {
+      "case": "04",
+      "step": 1,
+      "repeat": 2,
+      "ms": 21.3
+    },
+    {
+      "case": "04",
+      "step": 2,
+      "repeat": 2,
+      "ms": 28.9
+    },
+    {
+      "case": "06",
+      "step": 1,
+      "repeat": 2,
+      "ms": 20.7
+    },
+    {
+      "case": "06",
+      "step": 2,
+      "repeat": 2,
+      "ms": 29.1
+    },
+    {
+      "case": "07",
+      "step": 1,
+      "repeat": 2,
+      "ms": 21.2
+    },
+    {
+      "case": "10",
+      "step": 1,
+      "repeat": 2,
+      "ms": 37.6
+    },
+    {
+      "case": "13",
+      "step": 1,
+      "repeat": 2,
+      "ms": 21.7
+    },
+    {
+      "case": "18",
+      "step": 1,
+      "repeat": 2,
+      "ms": 23.6
+    },
+    {
+      "case": "19",
+      "step": 1,
+      "repeat": 2,
+      "ms": 22.4
+    },
+    {
+      "case": "19",
+      "step": 2,
+      "repeat": 2,
+      "ms": 28
+    },
+    {
+      "case": "24",
+      "step": 1,
+      "repeat": 2,
+      "ms": 21.6
+    },
+    {
+      "case": "24",
+      "step": 2,
+      "repeat": 2,
+      "ms": 29.2
+    }
+  ]
+}

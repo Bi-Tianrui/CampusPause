@@ -34,7 +34,10 @@ jobs:
         run: |
           python -m scripts.rebuild
           python -m scripts.review_examples
-          python -m scripts.assess
+          python -m scripts.assess --extended
+          python -m scripts.v6_summary
+          python -m scripts.v6_evaluate
+          python -m scripts.challenges
       - name: Parse browser modules
         shell: bash
         run: |

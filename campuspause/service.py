@@ -5,16 +5,24 @@ from datetime import timedelta
 from threading import RLock
 from time import monotonic
 
+from . import itinerary
 from .agent import Assistant, FEEDBACK, code, workspace
 from .clock import local_now, minutes
 from .guard import interrupt, redact
 from .planning import ACTIVITIES
 from .runtime import day_value, validate_diary
+from .schedule import validate as validate_agenda
 from .storage import Records
 from .weather import CITIES
 
 
 EXAMPLES = {
+    "agenda": (
+        "low",
+        "off",
+        "clear",
+        "17 点下课，先写 30 分钟报告。17:40 到 18:00 组会，散会后想走走，下雨就看书。18:40 前回来，留 10 分钟。",
+    ),
     "pool": (
         "low",
         "light",
@@ -59,7 +67,8 @@ class Conflict(ValueError):
 def read_form(args):
     if (
         not isinstance(args, dict)
-        or set(args) - {*CHOICES, *NUMERIC, "start", "end", "custom_title"}
+        or set(args)
+        - {*CHOICES, *NUMERIC, *itinerary.FORM_TIMING, "start", "end", "custom_title", "agenda"}
         or not {"start", "end", "activity"} <= set(args)
     ):
         raise ValueError("请核对活动和起止时间")
@@ -71,7 +80,10 @@ def read_form(args):
     for k in NUMERIC:
         if k in args and (type(args[k]) is not int or not int(k == "duration") <= args[k] <= 720):
             raise ValueError("请检查活动和往返的分钟数")
-    u = args.copy()
+    u = deepcopy(args)
+    itinerary.check_form(u)
+    if "agenda" in u:
+        u["agenda"] = validate_agenda(u["agenda"])
     if args["activity"] == "custom":
         title = redact(u.get("custom_title"))
         if not title or len(title) > 24 or interrupt(title) or any(t in title for t in "{}<>"):
@@ -96,8 +108,14 @@ def change_settings(ctx, values, available):
     if ctx["profile"] != "personal" and values.get("source") == "live":
         raise ValueError("请在个人空间用实际日期查询预报")
     if any(k != "online" and ctx["settings"][k] != v for k, v in values.items()):
+        if ctx["current"] and ctx["facts"].get("agenda"):
+            ctx["superseded"] = ctx["current"]
         ctx["current"] = None
     if "city" in values:
+        if values["city"] != ctx["facts"].get("city", ctx["settings"]["city"]):
+            for key in ("wet_now", "pool", "pool_hours", "track_here"):
+                ctx["facts"].pop(key, None)
+            ctx.pop("observed_at", None)
         ctx["facts"].pop("city", None)
     ctx["settings"].update(values)
 
@@ -149,6 +167,7 @@ class Service:
         else:
             ctx = self.cache[ident][1]
         if space == "personal" and ctx["day"] != str(local_now().date()):
+            ctx.pop("superseded", None)
             ctx.update(current=None, day=str(local_now().date()), facts={}, revision=code("R"))
         self.cache[ident] = (t, ctx)
         return ctx
@@ -183,6 +202,8 @@ class Service:
         op = body["op"]
         if op == "chat":
             self.bot.send(ctx, body.get("text"))
+        elif op == "apply_preview":
+            self.bot.apply_preview(ctx, body.get("trial_id"), confirmed=body.get("confirmed"))
         elif op == "arrange":
             self.bot.arrange(ctx, read_form(body.get("facts")))
         elif op == "feedback":
@@ -198,6 +219,7 @@ class Service:
             )
         elif op == "new":
             ctx.update(facts={}, turns=[], current=None)
+            ctx.pop("superseded", None)
         elif op == "settings":
             if (
                 self.offline
@@ -240,7 +262,17 @@ class Service:
             ctx["remember"] = False
         else:
             raise ValueError("操作无效或尚未确认")
-        ctx["turns"] = ctx["turns"][-60:]
+        history = ctx["turns"]
+        ctx["turns"] = history[-60:]
+        # Pin the active plan until it is replaced, even in a long thread of
+        # read-only questions. The total memory budget remains 60 turns.
+        if ctx["current"] and len(history) > 60:
+            anchor = next(
+                (t for t in history[:-60] if (t.get("plan") or {}).get("id") == ctx["current"]),
+                None,
+            )
+            if anchor:
+                ctx["turns"][0] = anchor
         ctx["feedback"] = ctx["feedback"][-100:]
         if ctx["current"] and not any(
             (t["plan"] or {}).get("id") == ctx["current"] for t in ctx["turns"]

@@ -2,7 +2,9 @@
 
 from dataclasses import dataclass
 
-from .clock import clock, minutes
+from .clock import minutes
+from . import itinerary
+from .schedule import attach, layout, window
 
 
 @dataclass(frozen=True)
@@ -63,7 +65,7 @@ def _costs_for(activity, facts):
     return {}
 
 
-def _schedule(kind, facts, begin, available):
+def _schedule(kind, facts, begin, available, *, shorter=False):
     item = CATALOG[kind]
     costs = _costs_for(family(kind), facts)
 
@@ -71,9 +73,15 @@ def _schedule(kind, facts, begin, available):
         return costs[key] if costs.get(key) is not None else getattr(item, key)
 
     travel, prep, duration = value("travel"), value("prep"), value("duration")
+    if kind in itinerary.WALKS and costs.get("walk_choices"):
+        duration = costs.get("walk_minutes", {}).get(kind, item.duration)
+    if shorter:
+        duration = costs["shorter"]
     title = facts.get("custom_title", "自定活动") if kind == "custom" else item.title
     conditions = []
     estimated = [k for k in ("travel", "prep", "duration") if costs.get(k) is None]
+    if kind in costs.get("walk_minutes", {}) and "duration" in estimated:
+        estimated.remove("duration")
     if item.outside and facts.get("wet_now") is False:
         conditions.append("以你刚才的现场观察为参考，出发前请再确认天气")
     if kind == "swim" and facts.get("pool") != "open":
@@ -84,6 +92,8 @@ def _schedule(kind, facts, begin, available):
         conditions.append("需先确认同伴有空")
     if travel and "travel" in estimated:
         conditions.append(f"往返按 {travel} 分钟估算")
+    if costs.get("library") and "travel" in estimated and not travel:
+        conditions.append("按已在图书馆计算，未计往返，若需赶路请补充来回时间")
     if prep and "prep" in estimated:
         conditions.append(f"准备和收尾按 {prep} 分钟估算")
     total = travel + prep + duration
@@ -91,29 +101,20 @@ def _schedule(kind, facts, begin, available):
     if total > available:
         missing = total - available
         return None, dict(base, shortage=missing, reason=f"需要 {total} 分钟，还差 {missing} 分钟")
-    timeline = []
-    cursor = begin
-    for tag, n in [
-        ("去程", travel // 2),
-        ("准备", prep // 2),
-        (title, duration),
-        ("收尾", prep - prep // 2),
-        ("返程", travel - travel // 2),
-    ]:
-        if n:
-            timeline.append(dict(label=tag, minutes=n, start=clock(cursor), end=clock(cursor + n)))
-            cursor += n
-    return dict(
-        base,
-        travel=travel,
-        prep=prep,
-        duration=duration,
-        spare=available - total,
-        conditions=conditions,
-        estimated=estimated,
-        return_at=clock(cursor),
-        timeline=timeline,
-    ), None
+    hours = facts.get("pool_hours") if kind == "swim" else None
+    path = itinerary.build(kind, title, costs, travel, prep, duration, begin, available, hours)
+    if path is None:
+        return None, dict(base, reason="泳池开放时段内放不下准备、游泳和收尾")
+    if hours:
+        conditions.append(f"按你提供的泳池开放时间 {hours['start']}–{hours['end']} 计算")
+    # Only extend the receipt for plans with explicit timing constraints.
+    # Plain plans keep the original fields for byte-comparable offline replay.
+    if not (hours or facts.get("latest") or costs.get("legs")):
+        path = {
+            key: path[key]
+            for key in ("travel", "prep", "duration", "spare", "return_at", "timeline")
+        }
+    return dict(base, **path, conditions=conditions, estimated=estimated), None
 
 
 ACTIVITIES = tuple(k for k in CATALOG if k == family(k)) + ("walk", "auto")
@@ -132,13 +133,21 @@ def _choices(facts):
         if not goal or goal == "auto":
             continue
         if goal in PAIRS:
-            fixed = _costs_for(goal, facts).get("duration") is not None
+            costs = _costs_for(goal, facts)
+            if goal == "walk" and costs.get("walk_choices"):
+                options.extend(costs["walk_choices"])
+                continue
+            fixed = costs.get("duration") is not None
             options.append("walk_fixed" if fixed and goal == "walk" else PAIRS[goal][0])
             if not fixed:
                 variants.append(PAIRS[goal][1])
         elif goal in CATALOG:
             options.append(goal)
     options.extend(variants)
+    if facts.get("exclusive") and options:
+        if activity == "walk" and facts.get("only_walk") and not facts.get("duration"):
+            options = [o for o in options if family(o) != "walk" or o == facts["only_walk"]]
+        return list(dict.fromkeys(options))
     if activity == "auto" and facts.get("company") == "together":
         options.append("chat")
     if activity == "study":
@@ -152,7 +161,8 @@ def _choices(facts):
     if (
         (activity not in INSIDE or facts.get("place") == "outside_only")
         and facts.get("place") != "inside"
-        and "walk" not in (activity, facts.get("alternative"))
+        and not facts.get("alternative")
+        and activity != "walk"
     ):
         options += ["long_walk", "short_walk"]
     if facts.get("company") == "together":
@@ -205,6 +215,7 @@ def _feasible(facts):
     if limit <= begin:
         raise ValueError("同日出发时间必须早于截止时间")
     for scope in (facts, facts.get("alternative_costs", {})):
+        itinerary.validate_costs(scope)
         for k in ("buffer", "travel", "prep", "duration"):
             n = scope.get(k)
             if n is not None and (type(n) is not int or not int(k == "duration") <= n <= 720):
@@ -216,18 +227,92 @@ def _feasible(facts):
             excluded.append(dict(kind=kind, title=CATALOG[kind].title, reason=skip))
             continue
         option, failure = _schedule(kind, facts, begin, available)
+        if failure:
+            excluded.append(failure)
+            if _costs_for(family(kind), facts).get("shorter"):
+                option, failure = _schedule(kind, facts, begin, available, shorter=True)
+                if failure:
+                    excluded.append(failure)
         if option:
             options.append(option)
-        else:
-            excluded.append(failure)
     return candidates, options, excluded, available
 
 
+def observation_applies(slot, now, observed_at, same_day):
+    """A current observation cannot be renewed by an unrelated follow-up."""
+    return bool(
+        slot
+        and same_day
+        and observed_at
+        and 0 <= minutes(now) - minutes(observed_at) <= 30
+        and 0 <= minutes(slot["start"]) - minutes(observed_at) <= 30
+    )
+
+
 def needs_weather(facts):
-    return any(o["outside"] for o in _feasible(facts)[1])
+    scoped = window(facts, layout(facts))
+    if not scoped:
+        return False
+    options = _feasible(scoped)[1]
+    # Length-based reranking cannot change an activity's indoor/outdoor type.
+    if facts.get("no_backup"):
+        options = options[:1]
+    return any(o["outside"] for o in options)
 
 
 def plan(facts, energy, weather):
+    agenda = layout(facts)
+    scoped = window(facts, agenda)
+    if scoped is None:
+        return attach(
+            dict(
+                available=0,
+                changed_by_model=False,
+                comparable=[],
+                model_changes=[],
+                reason="no_slot",
+                requested=None,
+                standard_order=[],
+                options=[],
+                excluded=[],
+                first=None,
+                backup=None,
+            ),
+            agenda,
+        )
+    ranked = _rank(scoped, energy, weather)
+    # A different gap may overlap a pool's opening hours. Only revisit it
+    # after the original preference fails, and never reuse a weather result
+    # from one gap to approve outdoor options in a different gap.
+    if (
+        agenda
+        and facts.get("alternative") == "swim"
+        and facts.get("pool_hours")
+        and not _exclude("swim", facts)
+        and not any(family(o["kind"]) == facts.get("activity") for o in ranked["options"])
+    ):
+        other = {key: value for key, value in facts.items() if key not in itinerary.COST_FIELDS}
+        other.update(
+            facts.get("alternative_costs", {}),
+            activity="swim",
+            alternative=None,
+            exclusive=True,
+            latest=None,
+        )
+        second_agenda = layout(other)
+        second_slot = window(other, second_agenda)
+        if second_slot:
+            indoor = _rank(second_slot, energy, None)
+            if indoor["first"]:
+                indoor["requested"] = ranked["requested"]
+                indoor["excluded"] = [
+                    x for x in ranked["excluded"] if x["kind"] != "swim"
+                ] + indoor["excluded"]
+                return attach(indoor, second_agenda)
+    return attach(ranked, agenda)
+
+
+def _rank(facts, energy, weather):
     candidates, options, excluded, available = _feasible(facts)
     weather_block = _weather_exclusion(facts, weather)
     if weather_block:
@@ -237,12 +322,22 @@ def plan(facts, energy, weather):
             if o["outside"]
         )
         options = [o for o in options if not o["outside"]]
+    # A short feasible version of an explicit choice still outranks its
+    # conditional replacement. Preserve the second slot for an explicit backup.
+    front = []
+    for goal in (facts.get("activity"), facts.get("alternative")):
+        first = next((o for o in options if family(o["kind"]) == goal), None)
+        if first and first not in front:
+            front.append(first)
+    options = front + [o for o in options if o not in front]
     kinds = [o["kind"] for o in options]
     initial = kinds[:2]
     comparable = [
         activity
         for activity, (regular, brief) in PAIRS.items()
-        if regular in initial and brief in kinds
+        if regular in initial
+        and brief in kinds
+        and not _costs_for(activity, facts).get("walk_choices")
     ]
     preferred = candidates[0] if candidates else None
     preference = facts.get("preference", "auto")
@@ -268,6 +363,9 @@ def plan(facts, energy, weather):
             i, j = kinds.index(longer), kinds.index(briefer)
             if j > i and options[i]["total"] > options[j]["total"]:
                 options[i], options[j] = options[j], options[i]
+    if facts.get("no_backup"):
+        options = options[:1]
+        initial = initial[:1]
     model_changes = [
         ("first", "backup")[i]
         for i, before in enumerate(initial)
@@ -283,6 +381,8 @@ def plan(facts, energy, weather):
         model_changes=model_changes,
         reason=reason,
         requested=preferred,
+        **({"latest": facts["latest"]} if facts.get("latest") else {}),
+        **({"indoor_backup": True} if facts.get("indoor_backup") else {}),
         standard_order=initial,
         options=options,
         excluded=excluded,

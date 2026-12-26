@@ -109,13 +109,13 @@ class Collaboration(unittest.TestCase):
         self.assertIsNone(bot.send(c, "还是走大圈")["energy"])
 
     def test_model_can_supply_grounded_qualitative_information_missing_from_offline_parse(self):
-        q = "17:00 到 18:00，我像被抽空了，心里堵得慌，想拉个人作伴，待在屋里翻几页小说，省时一点"
+        q = "17:00 到 18:00，我像被抽空了，心里有股说不出的失落，想拉个人作伴，待在屋里翻几页小说，省时一点"
         spans = dict(
             activity="翻几页小说",
             place="待在屋里",
             company="拉个人作伴",
             feeling="像被抽空了",
-            mood="心里堵得慌",
+            mood="心里有股说不出的失落",
             preference="省时一点",
         )
         t = self.run_turn(

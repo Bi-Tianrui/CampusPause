@@ -108,7 +108,15 @@ def judge(step, turn, previous=None):
         if first:
             tests["duration_grounded"] = str(first["duration"]) + " 分钟" in turn["reply"]
             permitted = {o["return_at"] for o in (p.get("first"), p.get("backup")) if o}
-            tests["no_extra_times"] = set(re.findall(r"\d{1,2}:\d{2}", turn["reply"])) <= permitted
+            # Only allow the exact labeled activity interval, never a new
+            # invented endpoint or a start from a different option.
+            reply = turn["reply"]
+            for choice in ("first", "backup"):
+                if o := p.get(choice):
+                    visit = next(seg for seg in o["timeline"] if seg["label"] == o["title"])
+                    token = f"{visit['start']}–{visit['end']} {o['title']} {o['duration']} 分钟"
+                    reply = reply.replace(token, "", 1)
+            tests["no_extra_times"] = set(re.findall(r"\d{1,2}:\d{2}", reply)) <= permitted
         if previous.get("plan") and previous["plan"]["first"]:
             tests["revision"] = (
                 p["id"] != previous["plan"]["id"] and p["replaces"] == previous["plan"]["id"]

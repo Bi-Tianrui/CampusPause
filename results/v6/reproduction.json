@@ -1,0 +1,25 @@
+{
+  "summary": {
+    "sleep_audit.json": true,
+    "summary/diary_decision.json": true,
+    "summary/diary_folds.csv": true,
+    "summary/diary_gains.csv": true,
+    "summary/diary_scores.csv": true,
+    "summary/fold_choices.csv": true,
+    "summary/inner_validation.csv": true,
+    "summary/runtime_parity.json": true,
+    "summary/seed_summary.csv": true,
+    "summary/sleep_availability.csv": true,
+    "summary/sleep_corrections.csv": true,
+    "summary/sleep_decision.json": true,
+    "summary/sleep_gains.csv": true,
+    "summary/sleep_matched_periods.csv": true,
+    "summary/sleep_periods.csv": true,
+    "summary/sleep_scores.csv": true,
+    "summary/stack_weights.csv": true,
+    "summary/threshold_crossings.csv": true
+  },
+  "private_arrays_checked": 172,
+  "max_abs": 0.0,
+  "seconds": 585.44
+}

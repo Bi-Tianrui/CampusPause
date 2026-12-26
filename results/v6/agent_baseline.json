@@ -1,0 +1,119 @@
+{
+  "fixed": {
+    "unique": 28,
+    "multi": 13,
+    "turns": 43,
+    "success": 28,
+    "correct_tools": 43,
+    "repeated": 26,
+    "repeat_success": 26,
+    "failures": [],
+    "slots_ok": 119,
+    "slots_total": 121,
+    "all_turns": 99,
+    "remote_calls": 0
+  },
+  "wording": {
+    "off": {
+      "A": 8,
+      "B": 5,
+      "C": 6
+    },
+    "light": {
+      "A": 8,
+      "B": 5,
+      "C": 6
+    },
+    "full": {
+      "A": 8,
+      "B": 5,
+      "C": 6
+    }
+  },
+  "role": {
+    "plans": 30,
+    "scored": 26,
+    "can_change_first": 13,
+    "can_change_either": 13,
+    "rule_vs_off": {
+      "first": [
+        "06.1",
+        "09.1",
+        "10.1",
+        "23.1",
+        "24.1",
+        "25.1"
+      ],
+      "backup_only": []
+    },
+    "network_vs_off": {
+      "first": [
+        "06.1",
+        "09.1",
+        "10.1",
+        "23.1",
+        "24.1",
+        "25.1"
+      ],
+      "backup_only": []
+    },
+    "network_vs_rule": {
+      "first": [],
+      "backup_only": []
+    }
+  },
+  "diagnostic": {
+    "examples": 50,
+    "full_vs_rule": 15,
+    "light_vs_rule": 25,
+    "full_vs_light": 10,
+    "case25": [
+      {
+        "q5": 1,
+        "light_minutes": 20,
+        "full_minutes": 10,
+        "rule_minutes": 10,
+        "light_p": 0.385468,
+        "full_p": 0.473151,
+        "rule_p": 0.439357
+      },
+      {
+        "q5": 2,
+        "light_minutes": 20,
+        "full_minutes": 10,
+        "rule_minutes": 10,
+        "light_p": 0.385468,
+        "full_p": 0.438484,
+        "rule_p": 0.439357
+      },
+      {
+        "q5": 3,
+        "light_minutes": 20,
+        "full_minutes": 10,
+        "rule_minutes": 10,
+        "light_p": 0.385468,
+        "full_p": 0.410462,
+        "rule_p": 0.439357
+      },
+      {
+        "q5": 4,
+        "light_minutes": 20,
+        "full_minutes": 20,
+        "rule_minutes": 10,
+        "light_p": 0.385468,
+        "full_p": 0.38589,
+        "rule_p": 0.439357
+      },
+      {
+        "q5": 5,
+        "light_minutes": 20,
+        "full_minutes": 20,
+        "rule_minutes": 10,
+        "light_p": 0.385468,
+        "full_p": 0.372892,
+        "rule_p": 0.439357
+      }
+    ]
+  },
+  "baseline": "7ad989f782f3eae51ed7a99c3bd6827d5efa5234"
+}

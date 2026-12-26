@@ -11,7 +11,12 @@ REPLACE = [
     r"(?<!\d)(?:\+?86[- ]?)?1[3-9]\d(?:[- ]?\d){8}(?!\d)",
     r"\d{6,}[Xx]?",
     r"(?:我叫|我名叫)[\u4e00-\u9fff]{2,4}",
-    r"(?:宿舍|寝室|房间)(?:号|楼)?\s*[\w-]*\d+",
+    # Match an address, not arbitrary prose between 宿舍 and the next number.
+    # In particular 宿舍去操场需要8分钟 describes travel, not a room.
+    r"(?:宿舍|寝室|房间|房号|楼栋|我住在?)(?:楼|号码?|在)?\s*(?:为|是|[:=])?\s*"
+    r"(?:[东西南北中]区)?\s*(?:(?:[A-Za-z]?[0-9一二三四五六七八九十]{1,4}|[A-Za-z])\s*(?:号楼|栋|幢|楼|单元|座|层)\s*){0,3}"
+    r"(?:[A-Za-z]?\s*[-#]?\s*\d{1,5}[-A-Za-z\d]*)\s*(?:室|号房|号)?(?!\d|\s*(?:点|时|:|分|刻|(?:个\s*(?:半\s*)?)?小\s*时))",
+    r"(?:\d+号楼|\d+栋|\d+幢)\s*[A-Za-z]?\d{2,5}\s*(?:室|号)?|(?<!\d)\d{3,5}\s*(?:室|号房)",
 ]
 
 DANGER = re.compile(
@@ -52,13 +57,108 @@ def interrupt(text):
     return None
 
 
+_NETWORK = r"(?:联网|上网|网络|互联网|连网|在线|云端|云服务|上传|外发|外传|发送|发给|传给|传到|发到|传输|发出|传出去|分享给|转给|深度求索|deepseek|大模型|外部服务|发消息|第三方)"
+_DENY_NETWORK = re.compile(
+    r"(?:别|不|禁止|请勿|拒绝|停止|关闭|禁用|关掉|停用)[^,。;!?]{0,32}?"
+    + _NETWORK
+    + "|"
+    + _NETWORK
+    + r"(?:请求|服务|对话|功能|模式|就|先){0,3}(?:不要了|关掉|关闭|停止|停用|禁用|别用|不要用|不需要)"
+    r"|(?:只|仅)(?:在|用|限|要|想|允许|通过){0,3}(?:本机|本地|离线|这台电脑|此设备)"
+    r"|离线模式",
+    re.I,
+)
+
+
 def local_only(text):
-    """Honor a network opt-out before sending even an intent request."""
+    """Resolve opt-outs on the device before contacting a provider."""
+    s = re.sub(r"\s+", "", normalize(text))
+    # Keep "不想在线聊" intact. A switch of subject or an explicit
+    # affirmative clause stops a refusal about something else.
+    s = re.sub(r"(?:不要|别)关闭在线(?:聊天|对话)", ",", s)
+    s = re.sub(
+        r"(?:但(?:是)?|不过|(?<=天气)|(?<=天气查询)|(?<=预报)|(?<=散步)|(?<=活动))"
+        r"(?:我|请|仍|也|还|照常|想|只|继续|保留){0,6}在线(?:聊天|对话|聊聊)",
+        ",",
+        s,
+    )
+    s = re.sub(r"(?:联网|在线)(?:查|看|查询)?(?:天气|预报)", "天气", s)
+    return bool(_DENY_NETWORK.search(s))
+
+
+def real_clauses(text):
+    """Independent instructions remain binding next to a what-if question."""
+    return [
+        part
+        for part in re.split(r"[,。;!?\n]", normalize(text))
+        if part.strip() and not re.search("试算|假设|如果|假如|模拟|万一|要是|预演", part)
+    ]
+
+
+def trial_permissions(text):
+    """A standalone instruction applies to the session. “先不…” in the same
+    hypothetical only qualifies that simulation, which never runs live tools."""
+    parts = []
+    for sentence in re.split(r"[。;!?\n]", normalize(text)):
+        if not sentence.strip():
+            continue
+        if not re.search(r"试算|假设|如果|假如|模拟|万一|要是|预演", sentence):
+            parts.append(sentence)
+            continue
+        for part in real_clauses(sentence):
+            if not re.search(
+                r"^(?:我|请|你|您|请你|麻烦你)?(?:先|临时|暂时|这次|本次|只在试算|不参考)",
+                part.strip(),
+            ):
+                parts.append(part)
+    return ",".join(parts)
+
+
+def separate_refusal(text):
+    commands = trial_permissions(text)
+    return bool(commands and local_only(commands))
+
+
+_PRIVATE_CONTEXT = re.compile(
+    r"宿舍|寝室|房间号?|楼栋|住址|门牌|去程|返程|回程|去时|下水前|上岸后|"
+    r"组会|班会|例会|开会|会议|答辩|实验课|讲座|约见|"
+    r"报告|作业|论文|汇报|写代码|整理笔记|做实验|实验记录|必做任务|填写表格|提交作业|背单词|做实验|"
+    r"(?:从|走到|走回|回到?|赶到)(?:操场|体育场|泳池|教室|教学楼|图书馆|阅览室|校门|食堂)"
+    r"[^,!?;。]{0,10}(?:分钟|小时)"
+)
+
+
+def private_context(message, original):
+    """Final check on the actual outgoing text, including early conversational routes."""
+    from .journey_text import has_legs
+
+    return bool(
+        has_legs(message)
+        or _PRIVATE_CONTEXT.search(re.sub(r"\s+", "", unicodedata.normalize("NFKC", message)))
+        or re.search(r"宿舍|寝室|住在|楼栋|房号|房间|\d(?:室|栋|号楼|号房)", normalize(original))
+    )
+
+
+def mentions_rating(text):
+    """Minimize personal data even if the extractor cannot form a diary entry."""
     return bool(
         re.search(
-            r"(?:别|不|不要|不用|禁止|不想|不许|不允许)(?:再)?(?:联网|上传|外发|发送给大模型)|"
-            r"(?:只|仅)(?:在|用|限)?(?:本机|本地)(?:处理|使用|运行|模式|保存)?",
+            r"(?:精力|体力|睡眠|情绪|专注|心情|日记|评分|问卷)[^,。!?;]{0,14}?(?:[0-9一二两三四五](?:[.]\d)?(?:分(?!钟)|/5|级|档)|[1-5]$)",
             re.sub(r"\s+", "", normalize(text)),
+        )
+    )
+
+
+def mentions_measurement(text):
+    """Wearable readings and sleep times never go to a conversation provider."""
+    return bool(
+        re.search(
+            r"手环|手表|可穿戴|fitbit|apple\s*watch|心率|心跳|血氧|血压|HRV|RHR|BPM|SpO2|"
+            r"睡眠|深睡|浅睡|觉醒|入睡|步数|昨[晚夜][^,。!?]{0,18}(?:睡|起床|醒)|"
+            r"[\d一二两三四五六七八九十百千万]+(?:多|千|万)?步|"
+            r"睡(?:了|着|到|觉)?(?:约|大概)?[\d.半一二两三四五六七八九十]+(?:个?半?小时|分钟|点|:|h)",
+            re.sub(r"\s+", "", normalize(text)),
+            re.I,
         )
     )
 

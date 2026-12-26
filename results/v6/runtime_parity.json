@@ -1,0 +1,21 @@
+{
+  "full": {
+    "max_abs": 6.697329635318994e-08,
+    "rows": 13857,
+    "threshold_disagreements": 0
+  },
+  "light": {
+    "max_abs": 5.8900892718760645e-08,
+    "rows": 13857,
+    "threshold_disagreements": 0
+  },
+  "sparse_checks": {
+    "all_light_to_full": 13857,
+    "gaps": 13857,
+    "max_abs": 0.0,
+    "missing_yesterday": 13857,
+    "only_latest_full": 13857,
+    "rows": 13857,
+    "sparse_prior": 921
+  }
+}

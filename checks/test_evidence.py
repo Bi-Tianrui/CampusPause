@@ -35,6 +35,7 @@ class Receipts(unittest.TestCase):
         self.assertEqual(d["offline_v2"]["calls"], 0)
         self.assertEqual(d["online_v2"]["calls"], 162)
         self.assertEqual(d["browser"]["turns"], 48)
+        self.assertEqual(d["browser_v6"], {"turns": 48, "median_ms": 23.1, "p95_ms": 37.6})
 
     def test_synthetic_receipts_keep_each_layer_separate(self):
         pack = json.loads((ROOT / "examples/online_v2.json").read_bytes())

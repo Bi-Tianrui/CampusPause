@@ -1,0 +1,148 @@
+{
+  "models": {
+    "F6": {
+      "active": "current",
+      "chosen_folds": {
+        "G1": "A",
+        "G2": "A",
+        "G3": "A",
+        "G4": "A",
+        "G5": "A_week",
+        "T1": "A_week",
+        "T2": "A",
+        "T3": "AH_week"
+      },
+      "gates": {
+        "archive_brier": true,
+        "archive_onset": false,
+        "archive_paired": false,
+        "archive_ranking": false,
+        "archive_unseen": true,
+        "brier": true,
+        "budget": true,
+        "onset": false,
+        "paired": true,
+        "ranking": true,
+        "unseen": true
+      },
+      "passed": false,
+      "vs_matched": {
+        "group": {
+          "auc_gain": 0.013206589659598334,
+          "auc_hi": 0.02122621153723482,
+          "auc_lo": 0.006847163739693626,
+          "brier_cost": -0.0009062444278563291,
+          "brier_hi": -0.0002844802991973162,
+          "brier_lo": -0.0016574211690531956,
+          "n_auc": 128,
+          "n_brier": 132
+        },
+        "time": {
+          "auc_gain": 0.0159118013239181,
+          "auc_hi": 0.03455102768367139,
+          "auc_lo": 0.00248809904162534,
+          "brier_cost": -0.0001411679015083043,
+          "brier_hi": 0.0007481868941919831,
+          "brier_lo": -0.0010522182298063998,
+          "n_auc": 113,
+          "n_brier": 119
+        }
+      },
+      "vs_release": {
+        "group": {
+          "auc_gain": 0.013206589659598334,
+          "auc_hi": 0.02122621153723482,
+          "auc_lo": 0.006847163739693626,
+          "brier_cost": -0.0009062444278563291,
+          "brier_hi": -0.0002844802991973162,
+          "brier_lo": -0.0016574211690531956,
+          "n_auc": 128,
+          "n_brier": 132
+        },
+        "time": {
+          "auc_gain": -0.004743428015456662,
+          "auc_hi": 0.00673989352850346,
+          "auc_lo": -0.01827546854726956,
+          "brier_cost": -0.0007145016626230115,
+          "brier_hi": 0.0003500336378097519,
+          "brier_lo": -0.001762098929088282,
+          "n_auc": 113,
+          "n_brier": 119
+        }
+      }
+    },
+    "Q1": {
+      "active": "current",
+      "chosen_folds": {
+        "G1": "A_week",
+        "G2": "A_week",
+        "G3": "A_week",
+        "G4": "A_week",
+        "G5": "A_week",
+        "T1": "A",
+        "T2": "A",
+        "T3": "A_week"
+      },
+      "gates": {
+        "archive_brier": true,
+        "archive_onset": true,
+        "archive_paired": false,
+        "archive_ranking": false,
+        "archive_unseen": true,
+        "brier": true,
+        "budget": false,
+        "onset": false,
+        "paired": false,
+        "ranking": false,
+        "unseen": true
+      },
+      "passed": false,
+      "vs_matched": {
+        "group": {
+          "auc_gain": 0.007507217297953202,
+          "auc_hi": 0.01609112071699122,
+          "auc_lo": 0.00021559607214858946,
+          "brier_cost": -5.430216999070149e-05,
+          "brier_hi": 0.0007646998018183246,
+          "brier_lo": -0.0008757320887370668,
+          "n_auc": 128,
+          "n_brier": 132
+        },
+        "time": {
+          "auc_gain": 0.00012131260995924512,
+          "auc_hi": 0.0013268952528783544,
+          "auc_lo": -0.0011288316223350314,
+          "brier_cost": -1.1653673436813384e-06,
+          "brier_hi": 0.00018045740126801588,
+          "brier_lo": -0.00018930723630231766,
+          "n_auc": 113,
+          "n_brier": 119
+        }
+      },
+      "vs_release": {
+        "group": {
+          "auc_gain": 0.007507217297953202,
+          "auc_hi": 0.01609112071699122,
+          "auc_lo": 0.00021559607214858946,
+          "brier_cost": -5.430216999070149e-05,
+          "brier_hi": 0.0007646998018183246,
+          "brier_lo": -0.0008757320887370668,
+          "n_auc": 128,
+          "n_brier": 132
+        },
+        "time": {
+          "auc_gain": -0.01799616814434997,
+          "auc_hi": -0.005549343445512356,
+          "auc_lo": -0.033117891251711815,
+          "brier_cost": 0.0002907890275586097,
+          "brier_hi": 0.0013910527511714842,
+          "brier_lo": -0.0006906526082218112,
+          "n_auc": 113,
+          "n_brier": 119
+        }
+      }
+    }
+  },
+  "release": "f751c849b19c774b372b03d73db8b2d46f27bd53cf780e87491ac8049ffa1741",
+  "signature": "d696ee21efbb6b0545fe7a6def5dd642e37a5bbae4b071e9ba54c44923319627"
+}

@@ -1,41 +1,54 @@
 # CampusPause · 课间
 
-[简体中文](README.md) · [Download ZIP](https://github.com/chenyl-cloud/CampusPause/archive/refs/heads/main.zip) · [Methods](docs/METHODS.md) · [Validation](docs/VALIDATION.md)
+[简体中文](README.md) · [Download ZIP](https://github.com/chenyl-cloud/CampusPause/archive/refs/heads/main.zip) · [What changed in V6](docs/V6更新.md) · [Architecture](docs/ARCHITECTURE.md) · [Validation](docs/V6验证.md)
 
-CampusPause is a Chinese-language planner for the gap between classes. Give it a time window, an activity and the cost of getting there and back. It checks feasibility, keeps an alternative and recalculates when your meeting moves or you change your mind.
+CampusPause helps a student fit a break around a class, a meeting or a required task. It checks continuous time, travel, preparation, venue hours and weather. When two lengths of the same activity fit, a locally trained network can move the shorter version up. An explicit choice or current feeling takes priority.
 
-![A 100-minute gap fits a 40-minute swim, 20 minutes of travel and 30 minutes for changing, with 10 minutes left.](docs/images/planner.png)
+![The report and meeting leave a 30-minute window. A short walk returns at 18:20.](docs/images/v6-agenda-1440.png)
 
-## Run locally
+## Run the Chinese-language app
 
-Unzip the project and open a terminal in the folder containing `run.py`. The application uses Python 3.9+ and its standard library. The weights, web interface and synthetic examples ship together.
+Extract the archive and run one of these commands in the directory containing `run.py`. Python 3.9 or later is sufficient. The local application uses the standard library and the included model weights.
 
 ```sh
+# macOS / Linux
 python3 run.py --offline
+
 # Windows
 py -3 run.py --offline
 ```
 
-Open [the local app](http://127.0.0.1:8765/) if a browser does not launch. Use `--port 8766` to change the port. Ctrl+C stops the service. Use a recent browser with JavaScript and first-party cookies enabled.
+Open [the local app](http://127.0.0.1:8765/) if a browser does not launch. Use `--port 8766` to change the port. Ctrl+C stops the service.
 
-In the default scenario, select **组会提前 20 分钟** to move the meeting forward. The original swim no longer fits. Enter **现在精神很好，想走大圈** to choose the longer walk. Use **运行记录** to inspect the inputs, tool results and exclusions. **模型对照** holds history fixed and lets you change one diary variable at a time.
+1. Select **切换示例 → 报告、组会与散步**. The initial plan is a long walk, returning at 18:30.
+2. Select **试用六题预测**. The forecast moves the short loop to the top, returning at 18:20.
+3. Try **先试算** to preview a hypothetical change. Cancel it and say **我现在精神很好** to prefer the longer walk.
+4. Try **切换雨天，恢复自动排序** and **组会延长 15 分钟**. The indoor option now ends at 18:25. Inspect the reasoning under **看依据**.
 
-## Evidence and scope
+## Evidence and limits
 
-Two residual neural networks estimate the probability of a low end-of-day physical-energy self-rating using prior diaries. The one-item and six-item versions achieved participant-weighted Brier scores of 0.17503 and 0.17511 in grouped development cross-validation. Within-person discrimination is limited. A 0.40 threshold can reorder two feasible durations of walking, reading or studying. Explicit preferences and current self-reports take priority. A late entry for yesterday can be replayed locally but cannot influence today's ranking. These estimates cannot establish exercise safety or the benefit of an activity.
+[Human Rhythms](https://github.com/HAI-lab-UVA/Human-Rhythms-Dataset/tree/3fe83300ca9726a1ff6755d235347bc63a976022) provided 13,857 adjacent-day pairs from 132 development participants. After freezing the prediction models, the 40% threshold and scoring code, one same-source evaluation used 3,163 complete pairs from 33 held-out participants. Predictions estimate a low end-of-day physical energy rating. They cannot establish exercise safety or the benefit of an activity.
 
-Try **阅读与精力** in the example menu. Expand the [sensitivity table](docs/images/sensitivity.png) and open the original reading example in the comparison view. Changing yesterday's emotional energy from 3 to 4 moves the six-item estimate from 41.0% to 38.6%. The one-item estimate stays at 38.5%. This synthetic example illustrates local model behavior without implying causation.
+| Method | Person-averaged probability error, Brier ↓ | Mean per-person accuracy | Within-person ranking, AUC ↑ |
+| --- | ---: | ---: | ---: |
+| Fixed training rate | 0.22927 | 65.12% | 0.5000 |
+| Smoothed 28-day rule | 0.19901 | 64.89% | 0.5349 |
+| One item | 0.19572 | 68.06% | 0.5585 |
+| Six items | 0.19384 | 68.97% | 0.5751 |
 
-The comparison covers 13,857 adjacent-day pairs from 132 participants in [Human Rhythms](https://github.com/HAI-lab-UVA/Human-Rhythms-Dataset/tree/3fe83300ca9726a1ff6755d235347bc63a976022). Responses from 33 held-out participants remain unused. This repository contains aggregate results, model parameters and synthetic test cases. [Compare all 106 methods](results/refine/横向对照.csv).
+The six-item model flagged 150 of 516 new low days compared with 202 for the rule. Paired intervals for differences in Brier score between each network and the rule include zero. We retained the original networks. The [Fitbit sleep experiments](docs/V6模型选择.md) did not meet the replacement criteria. See the [frozen protocol](results/v6/final_protocol.json) and [aggregate evaluation](results/v6/holdout.json).
+
+The local agent passed 28 scripted tasks including 13 multi-turn cases. An earlier V6 DeepSeek run passed the same 28 tasks with local checks. Unmodified tool proposals matched 36 of 38 remote turns. Later changes were checked offline. Further [challenge cases](checks/challenges/) retain their [initial judgments and retests](results/v6/challenge_review.json). These are synthetic regression checks. User benefit remains unmeasured.
 
 ```sh
-python3 -m unittest discover -s checks -v
+python3 -m unittest discover -s checks
 python3 -m scripts.assess --extended
+python3 -m scripts.challenges
 python3 -m scripts.review_examples
 ```
 
-The original hosted run passed 15 of 16 tasks. Both updated modes passed 28 of 28 scripted tasks and 26 additional multistep repetitions each. On the same original tasks, exact agreement between the hosted tool proposals and expected execution rose from 12/20 to 19/20. Across the expanded first pass, 38 of 43 turns used DeepSeek. The controller rejected 47 unsupported or conflicting field proposals. Removing the energy score changed the first choice in 6 of 30 plans. These are development checks on synthetic prompts, with simulated weather. Later changes to local handling of refusals, outdoor-only requests, conditional venue closures and dizziness were tested offline. [Recorded runs](examples) · [Checks against tool outputs](docs/FACT_CHECKS.md).
+[Training code](energy/) · [Reproduction guide](docs/METHODS.md) · [Usage](docs/USAGE.md) · [Sources](NOTICE.md)
 
 ## Optional services
 
-Without `--offline`, **我的空间** lets you opt into city-level Open-Meteo forecasts, local unencrypted SQLite storage and energy prediction separately. Optional DeepSeek dialogue requires your own `DEEPSEEK_API_KEY` and an explicit switch in settings. It may incur fees. The current message, selected context, tool availability and a compact verified schedule can reach the provider. Diary tables, forecast probabilities and weather results stay local. Avoid including sensitive facts in chat. [Usage and data handling](docs/USAGE.md) · [Sources](NOTICE.md).
+Start without `--offline` to make external options available. Live forecasts use city-level Open-Meteo requests. For DeepSeek, configure `DEEPSEEK_API_KEY` locally, restart and enable it in settings. Calls may incur charges and share the current message and limited context. Use offline mode for sensitive information. Personal storage is optional and unencrypted on this device. Raw study data, credentials and personal records are excluded from the repository.

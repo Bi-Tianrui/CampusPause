@@ -60,6 +60,7 @@ def inspect_turn(t):
     expected = minutes(p["end"]) - minutes(p["start"]) - p["buffer"]
     require(p["available"] == expected, "Incorrect available time")
     allowed = set()
+    remaining = t["reply"]
     for ix, key in enumerate(("first", "backup")):
         o = p[key]
         if not o:
@@ -80,9 +81,15 @@ def inspect_turn(t):
             "Missing title or return time",
         )
         allowed.add(o["return_at"])
+        visit = next(segment for segment in o["timeline"] if segment["label"] == o["title"])
+        label = f"{visit['start']}–{visit['end']} {o['title']} {o['duration']} 分钟"
+        remaining = remaining.replace(label, "", 1)
         if key == "first":
             require(str(o["duration"]) + " 分钟" in t["reply"], "Stated duration differs")
-    require(set(re.findall(r"\b[0-2]?\d:\d\d", t["reply"])) <= allowed, "Unsupported time in reply")
+    require(
+        set(re.findall(r"(?<!\d)[0-2]?\d:\d\d(?!\d)", remaining)) <= allowed,
+        "Unsupported time in reply",
+    )
     if t["weather"]:
         w = t["weather"]
         require(
@@ -269,7 +276,7 @@ def model_effect(runs):
 
 
 def inspect_pack(data, name):
-    extended = name.endswith("_v2")
+    extended = name.endswith(("_v2", "_v6"))
     scenarios = {r["case"]: r for r in scenario_list(extended)}
     labels = annotations() if extended else None
     require(data["benchmark_sha256"] == DIGEST, "Unexpected benchmark")
@@ -277,7 +284,7 @@ def inspect_pack(data, name):
     require(summarize(runs) == data["summary"], "Summary is not reproducible")
     expected = [
         (r["case"], i)
-        for i in range(3)
+        for i in range(1 if name == "online_v6" else 3)
         for r in scenarios.values()
         if (not i or len(r["steps"]) > 1) and (name != "retest" or r["case"] == "01")
     ]
@@ -290,7 +297,8 @@ def inspect_pack(data, name):
         require(data["extension_sha256"] == EXTENSION, "Extension differs")
         require(data["annotations_sha256"] == ANNOTATIONS, "Annotations differ")
         require(data["quality"] == quality(runs), "Diagnostics are not reproducible")
-        require((0 < calls <= 180) if name == "online_v2" else calls == 0, "Wrong service usage")
+        limit = {"online_v2": 180, "online_v6": 120}.get(name)
+        require((0 < calls <= limit) if limit else calls == 0, "Wrong service usage")
         result["model_effect"] = model_effect(runs)
     return result
 
@@ -318,16 +326,127 @@ def inspect_browser(data):
     return dict(turns=len(times), median_ms=median, p95_ms=p95)
 
 
+def inspect_forward_weather(data):
+    """Validate the archived forecast and the planner's use of it without querying again."""
+    from datetime import datetime, timedelta
+    from campuspause.clock import ZONE
+    from campuspause.agent import workspace
+
+    require(
+        data.get("source") == "Weather by Open-Meteo (https://open-meteo.com/), CC BY 4.0"
+        and data.get("synthetic")
+        == "Fixed text, generated diary, actual forecast, no hosted language model"
+        and data.get("transformation")
+        == "City-centre hourly forecast. Temperature at start, precipitation at end of hour. Local time UTC+8.",
+        "Incorrect forecast metadata",
+    )
+    t = data["turn"]
+    require(
+        t["question"] == "上海 17:00 到 18:40，有空想在校园散步。" and t["engine"] == "local",
+        "Unexpected smoke input",
+    )
+    inspect_turn(t)
+    w = t["weather"]
+    issued = datetime.fromisoformat(w["fetched_at"])
+    require(
+        issued.utcoffset() == timedelta(hours=8)
+        and t["forecast_status"] == "ready"
+        and t["kind"] == "plan",
+        "Invalid forecast context or timezone",
+    )
+    day = str(issued.astimezone(ZONE).date() + timedelta(days=1))
+    require(w["day"] == t["energy"]["day"] == day, "Not a next-day forecast")
+    require(
+        w["source"] == "open-meteo"
+        and w["ok"]
+        and w["city"] == "上海"
+        and w["timezone"] == "Asia/Shanghai",
+        "Invalid forecast source",
+    )
+    require(
+        [(h["time"], h["until"]) for h in w["hours"]] == [("17:00", "18:00"), ("18:00", "19:00")],
+        "Invalid hourly coverage",
+    )
+    require(
+        all(
+            type(h["temp"]) in (float, int)
+            and type(h["rain"]) in (float, int)
+            and type(h["code"]) is int
+            and -90 <= h["temp"] <= 65
+            and 0 <= h["rain"] <= 100
+            and 0 <= h["code"] <= 99
+            for h in w["hours"]
+        ),
+        "Invalid hourly value",
+    )
+    require(
+        w["wet"] == any(h["rain"] >= 50 or h["code"] >= 51 for h in w["hours"]),
+        "Rain decision differs",
+    )
+    require(
+        not t.get("remote")
+        and [r["tool"] for r in t["trace"]] == ["forecast_energy", "get_weather", "plan_activity"],
+        "Unexpected dependency",
+    )
+    require(
+        t["trace"][1]["params"]
+        == dict(city="上海", day=day, start="17:00", end="18:40", source="live"),
+        "Request differs",
+    )
+    require(
+        type(w["attempts"]) is int
+        and w["attempts"] in (1, 2)
+        and t["trace"][1]["attempts"] == w["attempts"]
+        and all(row["ok"] is True and row["ms"] >= 0 for row in t["trace"]),
+        "Invalid attempts or tool status",
+    )
+    require(
+        t["trace"][0]["params"] == dict(day=day, mode="light", backend="python", replay=False),
+        "Incorrect model request",
+    )
+    require(
+        t["trace"][2]["params"]
+        == dict(
+            day=day,
+            start="17:00",
+            end="18:40",
+            activity="walk",
+            city="上海",
+            energy_id=t["energy"]["id"],
+            weather_id=w["id"],
+        ),
+        "Incorrect plan request",
+    )
+    replay_energy(workspace("steady", day=day), t, True)
+    expected = plan(t["trace"][-1]["params"], t["energy"], w)
+    require(all(v == t["plan"][k] for k, v in expected.items()), "Weather plan differs")
+    return dict(day=day, hours=len(w["hours"]), source=w["source"], attempts=w["attempts"])
+
+
 def inspect(where=ROOT / "examples"):
     result = {}
-    for name in ("offline", "online", "retest", "offline_v2", "online_v2"):
+    for name in (
+        "offline",
+        "online",
+        "retest",
+        "offline_v2",
+        "online_v2",
+        "offline_v6",
+        "online_v6",
+    ):
         data = json.loads((Path(where) / (name + ".json")).read_bytes())
         result[name] = inspect_pack(data, name)
     result["browser"] = inspect_browser(
         json.loads((Path(where) / "browser_timing.json").read_bytes())
     )
+    result["browser_v6"] = inspect_browser(
+        json.loads((Path(where) / "browser_timing_v6.json").read_bytes())
+    )
     live = json.loads((Path(where) / "weather.json").read_bytes())
     inspect_turn(live["turn"])
+    result["weather_v6"] = inspect_forward_weather(
+        json.loads((Path(where) / "weather_v6.json").read_bytes())
+    )
     return result
 
 

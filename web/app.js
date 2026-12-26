@@ -8,6 +8,8 @@ let ctx = null,
   page = 'today',
   busy = false,
   study = null,
+  v6 = null,
+  holdout = null,
   traceId = '',
   diaryDay = '',
   draft = '',
@@ -24,12 +26,23 @@ async function archive(source, id = 0, step = 0) {
   return draw();
 }
 const initialLab = {
-  profile: 'low', activity: 'walk', score: 2, q2: 2, q3: 3, q5: 2, q6_7: 2, q6_6: 3, snapshot: null,
+  profile: 'low',
+  activity: 'walk',
+  score: 2,
+  q2: 2,
+  q3: 3,
+  q5: 2,
+  q6_7: 2,
+  q6_6: 3,
+  snapshot: null,
 };
 const lab = {
   ...initialLab,
   situation: 'first',
   scheme: 'group',
+  v6Mode: 'F6',
+  v6Scheme: 'time',
+  weight: 'person',
   all: false,
   metric: 'brier',
   model: 'residual_Q1_28_day',
@@ -84,7 +97,11 @@ async function draw(top = false) {
   if (!ctx) return;
   page = route();
   if (page === 'study' && !study) {
-    study = await request('/study.json');
+    [study, v6, holdout] = await Promise.all([
+      request('/study.json'),
+      request('/v6.json'),
+      request('/holdout.json'),
+    ]);
     if (route() !== 'study') return;
   }
   ui.header(ctx, page);
@@ -92,10 +109,12 @@ async function draw(top = false) {
     today: () => ui.today(ctx, draft),
     diary: () => ui.diaryPage(ctx, diaryDay),
     logs: () => (suite ? ui.archivePage(library[suite], suite, record, ordinal) : ui.logPage(ctx, traceId)),
-    study: () => ui.studyPage(ctx, study, lab),
+    study: () => ui.studyPage(ctx, study, lab, v6, holdout),
   };
+  const keepDetails = page === 'study' && $('.holdout-panel details')?.open;
   main.className = 'wrap page-' + page;
   main.innerHTML = render[page]();
+  if (keepDetails) $('.holdout-panel details').open = true;
   scrollChat();
   if (top) window.scrollTo(0, 0);
 }
@@ -112,7 +131,8 @@ async function command(op, args = {}) {
 async function update(op, args, notice, after) {
   await command(op, args);
   close();
-  if (op === 'chat' || op === 'new' || op === 'example' || op === 'arrange' || op === 'erase') draft = '';
+  if ((op === 'chat' && args.text === draft) || op === 'new' || op === 'example' || op === 'erase')
+    draft = '';
   if (op === 'new' || op === 'erase' || op === 'example') traceId = diaryDay = '';
   await draw();
   if (notice) toast(notice);
@@ -163,19 +183,68 @@ async function say(text) {
   await update('chat', { text }, '', async () => {
     const last = ctx.turns.at(-1);
     $('#updates').textContent = last.reply;
-    if (last.kind === 'diary' && last.draft) sheet('核对日记草稿', ui.diaryDraft(ctx, last.draft));
+    if (last.kind === 'preview' && page === 'today') {
+      const result = $('.dialogue:last-child .comparison-result');
+      result?.focus({ preventScroll: true });
+      result?.scrollIntoView({ block: 'center', behavior: 'instant' });
+      scrollChat();
+    } else if (last.kind === 'diary' && last.draft) sheet('核对日记草稿', ui.diaryDraft(ctx, last.draft));
     else if (last.kind === 'confirm' && ctx.current)
-      sheet('核对活动反馈', ui.feedbackForm(ui.activeTurn(ctx), last.reason));
+      sheet('核对活动反馈', ui.feedbackForm(ui.activeTurn(ctx), last.reason, last.choice));
     else if (page === 'today' && !screens()) $('#question')?.focus({ preventScroll: true });
   });
 }
 function adjustFields() {
   const form = $('#arrange'),
     k = form.elements.activity.value;
+  form.elements.taskMinutes.required = !!form.elements.taskName.value;
+  form.elements.taskMinutes.disabled = !form.elements.taskName.value;
+  form.elements.taskTiming.disabled = !form.elements.taskName.value;
   const title = $('.custom-title');
   title.hidden = k !== 'custom';
   form.elements.custom_title.required = k === 'custom';
-  $('.pool-status').hidden = k !== 'swim';
+  const fields = form.elements;
+  const named = k !== 'auto';
+  fields.alternative.disabled = fields.policy.value === 'only';
+  $('.alternative-field').hidden = fields.alternative.disabled;
+  const swim = k === 'swim' || (!fields.alternative.disabled && fields.alternative.value === 'swim');
+  $('.pool-status').hidden = !swim;
+  fields.pool.disabled = !swim;
+  $('.journey-editor').hidden = !named && !swim;
+  for (const elem of form.querySelectorAll('.pool-hours')) elem.hidden = !swim;
+  fields.walk_loop.disabled = k !== 'walk';
+  $('.walk-choice').hidden = k !== 'walk';
+  fields.latest.disabled = !named;
+  fields.shorter.disabled = !named;
+  fields.duration.required = !!fields.shorter.value && named;
+  fields.shorter.max = fields.duration.value ? Math.max(0, Number(fields.duration.value) - 1) : 719;
+  for (const pair of [
+    ['outbound', 'inbound', 'travel'],
+    ['before', 'after', 'prep'],
+    ['gateOpen', 'gateClose', null],
+  ]) {
+    const [a, b, total] = pair;
+    const off = total ? !named : !swim;
+    const used = !off && !!(fields[a].value || fields[b].value);
+    for (const id of [a, b]) {
+      fields[id].disabled = off;
+      fields[id].required = used;
+    }
+    if (total) {
+      const prev = fields[total].readOnly;
+      fields[total].readOnly = used;
+      if (used)
+        fields[total].value =
+          fields[a].value && fields[b].value ? Number(fields[a].value) + Number(fields[b].value) : '';
+      else if (prev) fields[total].value = '';
+      fields[total].title = used ? '分段自动合计，请在下方修改' : '';
+    }
+  }
+  fields.gateClose.setCustomValidity(
+    swim && fields.gateClose.value && fields.gateOpen.value >= fields.gateClose.value
+      ? '请核对同一天的开放时段'
+      : '',
+  );
   const d = {
     swim: [40, 20, 30],
     walk: [null, 10, 0],
@@ -247,16 +316,67 @@ async function click(id, arg) {
       return update('new', {}, '已开启新对话，保留日记与反馈', () => $('#question')?.focus());
     case 'say':
       return say(arg);
+    case 'demoAdjust': {
+      if (ctx.space !== 'demo' || ctx.example !== 'agenda') return;
+      if (arg === 'full') {
+        await command('settings', { values: { mode: 'full' } });
+        return say('使用六题预测，按刚才的条件重新安排。');
+      }
+      if (arg === 'rain') {
+        await command('settings', { values: { source: 'rain' } });
+        return say('切换为雨天示例，不指定长短，恢复自动排序，重新安排。');
+      }
+      break;
+    }
+    case 'addBlock': {
+      const list = $('#fixed-list');
+      if (list.children.length >= 8) return toast('同一天最多支持八项固定事项');
+      list.insertAdjacentHTML('beforeend', ui.fixedRow());
+      list.lastElementChild.querySelector('select').focus();
+      break;
+    }
     case 'jump':
       return $('#current-plan')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
     case 'form':
       return sheet('填写活动条件', ui.formFields(ctx));
     case 'feedback':
-      if (current) return sheet('反馈执行情况', ui.feedbackForm(current, arg));
+      if (current) return sheet('反馈执行情况', ui.feedbackForm(current, ...(arg || '').split('/')));
       break;
     case 'timeline':
       if (current) return sheet('逐段时间', ui.timeline(current));
       break;
+    case 'trialOptions':
+      if (current) return sheet('先试算变化', ui.trialOptions(ctx, current));
+      break;
+    case 'trial': {
+      const questions = {
+        meeting: '试算组会延长15分钟',
+        deadline: '试算提前10分钟返回',
+        baseline: '试算关闭预测的情况',
+        rain: '试算下雨',
+        tired: '试算感觉很累',
+        fresh: '试算精神很好',
+      };
+      if (current && Object.hasOwn(questions, arg)) return say(questions[arg]);
+      break;
+    }
+    case 'reviewPreview':
+      if (t?.preview?.can_apply && t === ctx.turns.at(-1) && t.preview.base_id === ctx.current) {
+        const p = t.preview;
+        const status = p.after.kind
+          ? '试算将安排' + p.after.title + '，预计 ' + p.after.return_at + ' 返回。'
+          : '新时段暂时排不下活动，确认后会撤下原安排。';
+        return confirmed(
+          '确认这次改约',
+          p.label + '。' + status + '确认后按新时段重新核对，天气或时间的变化可能影响结果。',
+          'applyPreview',
+          arg,
+          '确认改约',
+        );
+      }
+      break;
+    case 'applyPreview':
+      return update('apply_preview', { trial_id: arg, confirmed: true }, '已重新核对安排');
     case 'why':
       if (current) return sheet('安排依据', ui.why(current));
       break;
@@ -277,7 +397,7 @@ async function click(id, arg) {
     case 'export':
       return download();
     case 'archive':
-      return archive('offline_v2');
+      return archive('offline_v6');
     case 'reviewStep':
       return archive(suite, record, Number(arg));
     case 'backToLive':
@@ -351,9 +471,58 @@ async function sendForm(form) {
         if (f[key]) f[key] = Number(f[key]);
         else delete f[key];
       }
+      {
+        f.legs = {};
+        for (const name of ['outbound', 'inbound', 'before', 'after']) {
+          if (f[name]) f.legs[name] = Number(f[name]);
+          delete f[name];
+        }
+        if (f.gateOpen && f.gateClose) f.pool_hours = { start: f.gateOpen, end: f.gateClose };
+        else if (ctx.facts.pool_hours) f.pool_hours = null;
+        delete f.gateOpen;
+        delete f.gateClose;
+        f.no_backup = f.policy === 'only';
+        f.exclusive = f.policy !== 'auto' && f.activity !== 'auto';
+        delete f.policy;
+        if (!f.walk_loop) delete f.walk_loop;
+        if (f.shorter) f.shorter = Number(f.shorter);
+        else {
+          delete f.shorter;
+          if (ctx.facts.shorter) f.clear_shorter = true;
+        }
+        const blocks = [...form.querySelectorAll('.fixed-row')].map((row) => ({
+          name: row.querySelector('[name=fixedName]').value,
+          start: row.querySelector('[name=fixedStart]').value,
+          end: row.querySelector('[name=fixedEnd]').value,
+        }));
+        const task = f.taskName
+          ? { name: f.taskName, duration: Number(f.taskMinutes), before: f.taskTiming === 'before' }
+          : null;
+        if (blocks.length || task || ctx.facts.agenda)
+          f.agenda =
+            blocks.length || task
+              ? {
+                  blocks,
+                  task,
+                  after: f.slotTiming === 'after',
+                  before: f.slotTiming === 'before',
+                  prefer_before: f.slotTiming === 'prefer_before',
+                }
+              : null;
+        for (const name of [
+          'fixedName',
+          'fixedStart',
+          'fixedEnd',
+          'taskName',
+          'taskMinutes',
+          'taskTiming',
+          'slotTiming',
+        ])
+          delete f[name];
+      }
       if (f.activity !== 'custom') delete f.custom_title;
       if (!f.alternative || f.alternative === f.activity) delete f.alternative;
-      if (f.activity !== 'swim') delete f.pool;
+      if (f.activity !== 'swim' && f.alternative !== 'swim') delete f.pool;
       return update('arrange', { facts: f }, '', () => go('today'));
     case 'diary':
       for (const k of Object.keys(f)) {
@@ -386,17 +555,86 @@ async function sendForm(form) {
 document.addEventListener('click', (e) => {
   const button = e.target.closest('[data-act]');
   if (button && !button.disabled) {
-    if (button.dataset.act === 'close') close();
+    if (button.dataset.act === 'removeBlock') {
+      if (!busy) button.closest('.fixed-row').remove();
+    } else if (button.dataset.act === 'close') close();
     else task(() => click(button.dataset.act, button.dataset.arg));
   }
 });
+document.addEventListener(
+  'invalid',
+  (e) => {
+    const details = e.target.closest('details');
+    if (details) details.open = true;
+  },
+  true,
+);
 document.addEventListener('input', (e) => {
   if (e.target.id === 'question') draft = e.target.value;
+  if (
+    e.target.form?.id === 'arrange' &&
+    ['duration', 'shorter', 'outbound', 'inbound', 'before', 'after', 'gateOpen', 'gateClose'].includes(
+      e.target.name,
+    )
+  )
+    adjustFields();
 });
 document.addEventListener('change', (e) => {
   const el = e.target;
-  if (el.form?.id === 'arrange' && el.name === 'activity') {
-    for (const k of ['duration', 'prep', 'travel']) el.form.elements[k].value = '';
+  if (el.form?.id === 'arrange') {
+    const fields = el.form.elements;
+    if (el.name === 'activity') {
+      for (const k of ['duration', 'prep', 'travel', 'outbound', 'inbound', 'before', 'after', 'shorter'])
+        fields[k].value = '';
+      fields.walk_loop.value = 'any';
+      fields.latest.value = 'none';
+      fields.walk_loop.querySelector('option[value=""]')?.remove();
+      el.form.querySelector('.loop-costs')?.remove();
+    }
+    if (el.name === 'when') {
+      fields.gateOpen.value = fields.gateClose.value = '';
+      fields.pool.value = 'unknown';
+      fields.feeling.value = 'unknown';
+      if (fields.activity.value === 'walk' && (ctx.facts.walk_choices?.length || ctx.facts.walk_history)) {
+        fields.walk_loop.value = 'any';
+        fields.duration.value = fields.shorter.value = '';
+        fields.preference.value = 'auto';
+        fields.walk_loop.querySelector('option[value=""]')?.remove();
+        el.form.querySelector('.loop-costs')?.remove();
+      }
+      fields.taskName.value = fields.taskMinutes.value = '';
+      fields.slotTiming.value = 'any';
+      $('#fixed-list').replaceChildren();
+      el.form.querySelector('.pending-hint')?.remove();
+      toast('已换日期，请重新确认当日固定事项、体感和场地时间。');
+    }
+    if (el.name === 'walk_loop') {
+      const saved = fields.when.value === (ctx.facts.when || 'today');
+      fields.duration.value = saved
+        ? el.value === ''
+          ? (ctx.facts.duration ?? '')
+          : (ctx.facts.walk_minutes?.[el.value] ?? ctx.facts.walk_history?.[el.value] ?? '')
+        : '';
+      fields.shorter.value = '';
+      fields.preference.value =
+        el.value === ''
+          ? ctx.facts.preference || 'auto'
+          : el.value === 'short_walk'
+            ? 'short'
+            : el.value === 'long_walk'
+              ? 'long'
+              : 'auto';
+    }
+    if (el.name === 'duration' && fields.walk_loop.value === '' && Number(el.value) !== ctx.facts.duration)
+      fields.walk_loop.value = 'any';
+    if (el.name === 'policy' && el.value === 'only') fields.alternative.value = '';
+    if (el.name === 'alternative' || el.name === 'activity' || el.name === 'policy') {
+      if (fields.alternative.value === fields.activity.value) fields.alternative.value = '';
+      if (fields.activity.value !== 'swim' && fields.alternative.value !== 'swim') {
+        fields.gateOpen.value = fields.gateClose.value = '';
+        fields.pool.value = 'unknown';
+      }
+    }
     adjustFields();
   } else if (el.form?.id === 'diary' && el.name === 'day' && el.value && el.validity.valid) {
     diaryDay = el.value;

@@ -1,0 +1,27 @@
+{
+  "comparison": "light vs constant, light vs rule28, full vs rule28, full vs light. Whole-person paired bootstrap, 2000 draws, seed 42. No tuning.",
+  "controls": "Training rate and 28-day fraction through D-1 shrunk by three training-rate days.",
+  "development": 132,
+  "endpoint": "Day D evening Q4 <= 2. New low if D-1 Q4 >= 3. Same-day responses starting in [17,23). One identical duplicate, conflicts excluded.",
+  "files": {
+    "campuspause/runtime.py": "9606847d5e4eb28d5afbada20f4c75375fc032d2ccf7a3b260db2b764f26bc4d",
+    "energy/diary.py": "5a805770730c44fffef7f2ab189212d298028fa9f77fedea6f8bbf4a41af6761",
+    "energy/final_score.py": "aab7e46617045a521329623909a35494f9cd48613a785c3927a3c00234a594cb",
+    "energy/metrics.py": "d985ae4f3b045e70b81013b3979ec98ddae1601a53fa242a89c5d0364562e615",
+    "energy/source.py": "89ce3adc9a94bb56174f00d2f4003c0b71ac146c544ba52e72fe75273f8dae1c",
+    "energy/v6/rehearsal.py": "45176c0ea92c4da9805830683e68155a1a063d47274a61217ce26493088f291c",
+    "energy/v6/scores.py": "16431fd41bad02912b149ea224ed191ca77ac9f6fb38514b7c5f1542dec97259",
+    "models/energy/full.json": "6f571e02d25b522a61e15d7a6fb378cecd5db0f455fba46b41516852335a5e2f",
+    "models/energy/light.json": "10dcc540eb2875df51c59141f4590d32a83d7c8d5c9c7514ce76a018da3a9a4d",
+    "models/energy/manifest.json": "b67e9997b51b41a4b3169297ef11a2d78f83d557d0a3efb5eb0fd59d34245a3d",
+    "requirements.txt": "394d2fb1012ad986cf68835b45882de0ba45487f3cdadcc2fa8945db4e3558b2"
+  },
+  "held_out": 33,
+  "history": "Only D-29 through D-1. Yesterday complete F6 and same person with valid Q4 on D. No imputation of missing labels.",
+  "primary": "Brier, mean of per-person means. Lower is better.",
+  "revision": "3fe83300ca9726a1ff6755d235347bc63a976022",
+  "secondary": "Within-person AUC, macro accuracy, calibration, day counts and new low days.",
+  "split_sha256": "7d19865ef117dca81fe8f1106cb25618fbb29d44f1f3501613af96c6e9bc2d25",
+  "threshold": 0.4,
+  "version": 1
+}

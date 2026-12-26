@@ -33,12 +33,68 @@ class Extended(unittest.TestCase):
             return stable(turns)
 
         saved = json.loads((assess.ROOT / "examples/offline_v2.json").read_text(encoding="utf-8"))
+        current = json.loads((assess.ROOT / "examples/offline_v6.json").read_text(encoding="utf-8"))
         replay = assess.evaluate(extended=True)
         self.assertEqual(sum(len(r["turns"]) for r in replay["runs"]), 99)
         self.assertEqual(len(saved["runs"]), len(replay["runs"]))
-        for original, actual in zip(saved["runs"], replay["runs"]):
+        self.assertEqual(len(current["runs"]), len(replay["runs"]))
+        for original, new, actual in zip(saved["runs"], current["runs"], replay["runs"]):
             with self.subTest(case=original["case"], repeat=original["repeat"]):
-                self.assertEqual(canonical(original["turns"]), canonical(actual["turns"]))
+                # The 7ad989f receipt stays intact. V6 recognizes both expressions
+                # of low mood. Only case 28 also reorders two non-winning choices.
+                expected = deepcopy(original["turns"])
+                if original["case"] in {"17", "28"}:
+                    self.assertIsNone(expected[0]["observed"]["mood"])
+                    expected[0]["observed"]["mood"] = "down"
+                    expected[-1]["trace"][-1]["params"]["mood"] = "down"
+                if original["case"] == "28":
+                    options = expected[0]["plan"]["options"]
+                    self.assertEqual([x["kind"] for x in options[5:7]], ["stretch", "rest"])
+                    options[5], options[6] = options[6], options[5]
+                # Only these three prompts name the library. Compare the old
+                # decisions below, retaining every tool, budget and alternative.
+                for turn in expected:
+                    if original["case"] in {"20", "25", "28"}:
+                        turn["trace"][-1]["params"]["library"] = True
+                    if original["case"] in {"25", "28"}:
+                        note = "按已在图书馆计算，未计往返，若需赶路请补充来回时间"
+                        p = turn["plan"]
+                        for item in [p["first"], p["backup"], *p["options"]]:
+                            if item and item["kind"] in ("read", "short_read"):
+                                item["conditions"].append(note)
+                        join = "需先确认同伴有空" if original["case"] == "28" else ""
+                        turn["reply"] = turn["reply"].replace(
+                            join + "。\n", join + ("，" if join else "。") + note + "。\n"
+                        )
+                if original["case"] == "20":
+                    expected[1]["reply"] = expected[1]["reply"].replace(
+                        "。可以", "。备选「散步」未采用，时段内有降水可能，先选室内。可以", 1
+                    )
+                # V6 shows the entire primary and backup activity intervals
+                # in place of the short return-only sentence in 7ad989f.
+                # Validate both against the historic timeline independently,
+                # then compare all the fields including the full new wording
+                # against the V6 receipt.
+                self.assertEqual(len(expected), len(actual["turns"]))
+                for older, reported in zip(expected, actual["turns"]):
+                    if older.get("plan") and older["plan"]["first"]:
+                        for which in ("first", "backup"):
+                            o = older["plan"][which]
+                            if not o:
+                                continue
+                            visit = next(x for x in o["timeline"] if x["label"] == o["title"])
+                            self.assertIn(
+                                f"{visit['start']}–{visit['end']} {o['title']} {o['duration']} 分钟",
+                                reported["reply"],
+                            )
+                            self.assertIn(o["return_at"], reported["reply"])
+                        if original["case"] == "20" and "未采用" in older["reply"]:
+                            self.assertIn("备选「散步」未采用，时段内有降水可能", reported["reply"])
+                        if "未计往返" in older["reply"]:
+                            self.assertIn("未计往返", reported["reply"])
+                        older["reply"] = reported["reply"]
+                self.assertEqual(canonical(expected), canonical(actual["turns"]))
+                self.assertEqual(canonical(new["turns"]), canonical(actual["turns"]))
 
     def test_receipt_verifier_recomputes_diary_cutoff_weather_and_feedback_without_network(self):
         from scripts.review_examples import inspect_pack
@@ -70,7 +126,8 @@ class Extended(unittest.TestCase):
         self.assertEqual((s["turns"], s["success"], s["repeat_success"]), (43, 28, 26))
         self.assertEqual(result["quality"]["original"]["tasks"], 16)
         self.assertEqual(result["quality"]["extension"]["tasks"], 12)
-        self.assertGreater(result["quality"]["combined"]["slots_total"], 70)
+        self.assertEqual(result["quality"]["combined"]["slots_total"], 121)
+        self.assertEqual(result["quality"]["combined"]["slots_ok"], 121)
         self.assertEqual(result["quality"]["combined"]["remote_turns"], 0)
         self.assertEqual(
             [r["case"] for r in result["runs"][:28]], [f"{i:02d}" for i in range(1, 29)]

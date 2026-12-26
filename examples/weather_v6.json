@@ -1,0 +1,404 @@
+{
+  "source": "Weather by Open-Meteo (https://open-meteo.com/), CC BY 4.0",
+  "transformation": "City-centre hourly forecast. Temperature at start, precipitation at end of hour. Local time UTC+8.",
+  "synthetic": "Fixed text, generated diary, actual forecast, no hosted language model",
+  "turn": {
+    "id": "T-7355f241be",
+    "at": "2026-12-26T22:46:08+08:00",
+    "question": "上海 17:00 到 18:40，有空想在校园散步。",
+    "trace": [
+      {
+        "tool": "forecast_energy",
+        "at": "2026-12-26T22:46:08+08:00",
+        "params": {
+          "day": "2026-12-27",
+          "mode": "light",
+          "backend": "python",
+          "replay": false
+        },
+        "id": "F-42bc743e7c",
+        "ms": 0.408,
+        "ok": true,
+        "summary": "residual_Q1_28_day · 27.3%"
+      },
+      {
+        "tool": "get_weather",
+        "at": "2026-12-26T22:46:09+08:00",
+        "params": {
+          "day": "2026-12-27",
+          "city": "上海",
+          "start": "17:00",
+          "end": "18:40",
+          "source": "live"
+        },
+        "id": "G-cc525855bc",
+        "ms": 1117.257,
+        "ok": true,
+        "summary": "2 小时 · 降水概率较低",
+        "attempts": 1
+      },
+      {
+        "tool": "plan_activity",
+        "at": "2026-12-26T22:46:09+08:00",
+        "params": {
+          "day": "2026-12-27",
+          "start": "17:00",
+          "end": "18:40",
+          "activity": "walk",
+          "city": "上海",
+          "energy_id": "F-42bc743e7c",
+          "weather_id": "G-cc525855bc"
+        },
+        "id": "P-3811da961c",
+        "ms": 1.505,
+        "ok": true,
+        "summary": "走校园大圈 · 17:30 返回"
+      }
+    ],
+    "energy": {
+      "day": "2026-12-27",
+      "mode": "light",
+      "model": "residual_Q1_28_day",
+      "probability": 0.27262422304740724,
+      "threshold": 0.4,
+      "observations": 14,
+      "short_first": false,
+      "prior": 0.3475542197827388,
+      "fallback": false,
+      "backend": "python",
+      "sensitivity": {
+        "q4": {
+          "lower": 0.2954040788693775,
+          "higher": 0.2641014873163835
+        }
+      },
+      "id": "F-42bc743e7c",
+      "retrospective": false,
+      "excluded_late": 0
+    },
+    "weather": {
+      "city": "上海",
+      "day": "2026-12-27",
+      "start": "17:00",
+      "end": "18:40",
+      "timezone": "Asia/Shanghai",
+      "source": "open-meteo",
+      "fetched_at": "2026-12-26T22:46:08+08:00",
+      "attempts": 1,
+      "discarded": false,
+      "hours": [
+        {
+          "time": "17:00",
+          "until": "18:00",
+          "temp": 1.3,
+          "rain": 0,
+          "code": 0
+        },
+        {
+          "time": "18:00",
+          "until": "19:00",
+          "temp": 0.6,
+          "rain": 0,
+          "code": 0
+        }
+      ],
+      "wet": false,
+      "ok": true,
+      "id": "G-cc525855bc"
+    },
+    "plan": {
+      "available": 100,
+      "start": "17:00",
+      "end": "18:40",
+      "buffer": 0,
+      "changed_by_model": false,
+      "comparable": [
+        "walk"
+      ],
+      "model_changes": [],
+      "reason": "standard",
+      "requested": "long_walk",
+      "standard_order": [
+        "long_walk",
+        "short_walk"
+      ],
+      "options": [
+        {
+          "kind": "long_walk",
+          "title": "走校园大圈",
+          "total": 30,
+          "outside": true,
+          "group": false,
+          "travel": 10,
+          "prep": 0,
+          "duration": 20,
+          "spare": 70,
+          "conditions": [
+            "往返按 10 分钟估算"
+          ],
+          "estimated": [
+            "travel",
+            "prep",
+            "duration"
+          ],
+          "return_at": "17:30",
+          "timeline": [
+            {
+              "label": "去程",
+              "minutes": 5,
+              "start": "17:00",
+              "end": "17:05"
+            },
+            {
+              "label": "走校园大圈",
+              "minutes": 20,
+              "start": "17:05",
+              "end": "17:25"
+            },
+            {
+              "label": "返程",
+              "minutes": 5,
+              "start": "17:25",
+              "end": "17:30"
+            }
+          ]
+        },
+        {
+          "kind": "short_walk",
+          "title": "走校园小圈",
+          "total": 20,
+          "outside": true,
+          "group": false,
+          "travel": 10,
+          "prep": 0,
+          "duration": 10,
+          "spare": 80,
+          "conditions": [
+            "往返按 10 分钟估算"
+          ],
+          "estimated": [
+            "travel",
+            "prep",
+            "duration"
+          ],
+          "return_at": "17:20",
+          "timeline": [
+            {
+              "label": "去程",
+              "minutes": 5,
+              "start": "17:00",
+              "end": "17:05"
+            },
+            {
+              "label": "走校园小圈",
+              "minutes": 10,
+              "start": "17:05",
+              "end": "17:15"
+            },
+            {
+              "label": "返程",
+              "minutes": 5,
+              "start": "17:15",
+              "end": "17:20"
+            }
+          ]
+        },
+        {
+          "kind": "stretch",
+          "title": "室内舒展",
+          "total": 10,
+          "outside": false,
+          "group": false,
+          "travel": 0,
+          "prep": 0,
+          "duration": 10,
+          "spare": 90,
+          "conditions": [],
+          "estimated": [
+            "travel",
+            "prep",
+            "duration"
+          ],
+          "return_at": "17:10",
+          "timeline": [
+            {
+              "label": "室内舒展",
+              "minutes": 10,
+              "start": "17:00",
+              "end": "17:10"
+            }
+          ]
+        },
+        {
+          "kind": "read",
+          "title": "读几页书",
+          "total": 20,
+          "outside": false,
+          "group": false,
+          "travel": 0,
+          "prep": 0,
+          "duration": 20,
+          "spare": 80,
+          "conditions": [],
+          "estimated": [
+            "travel",
+            "prep",
+            "duration"
+          ],
+          "return_at": "17:20",
+          "timeline": [
+            {
+              "label": "读几页书",
+              "minutes": 20,
+              "start": "17:00",
+              "end": "17:20"
+            }
+          ]
+        },
+        {
+          "kind": "rest",
+          "title": "安静休息",
+          "total": 15,
+          "outside": false,
+          "group": false,
+          "travel": 0,
+          "prep": 0,
+          "duration": 15,
+          "spare": 85,
+          "conditions": [],
+          "estimated": [
+            "travel",
+            "prep",
+            "duration"
+          ],
+          "return_at": "17:15",
+          "timeline": [
+            {
+              "label": "安静休息",
+              "minutes": 15,
+              "start": "17:00",
+              "end": "17:15"
+            }
+          ]
+        },
+        {
+          "kind": "pause",
+          "title": "原地歇一会儿",
+          "total": 5,
+          "outside": false,
+          "group": false,
+          "travel": 0,
+          "prep": 0,
+          "duration": 5,
+          "spare": 95,
+          "conditions": [],
+          "estimated": [
+            "travel",
+            "prep",
+            "duration"
+          ],
+          "return_at": "17:05",
+          "timeline": [
+            {
+              "label": "原地歇一会儿",
+              "minutes": 5,
+              "start": "17:00",
+              "end": "17:05"
+            }
+          ]
+        }
+      ],
+      "excluded": [],
+      "first": {
+        "kind": "long_walk",
+        "title": "走校园大圈",
+        "total": 30,
+        "outside": true,
+        "group": false,
+        "travel": 10,
+        "prep": 0,
+        "duration": 20,
+        "spare": 70,
+        "conditions": [
+          "往返按 10 分钟估算"
+        ],
+        "estimated": [
+          "travel",
+          "prep",
+          "duration"
+        ],
+        "return_at": "17:30",
+        "timeline": [
+          {
+            "label": "去程",
+            "minutes": 5,
+            "start": "17:00",
+            "end": "17:05"
+          },
+          {
+            "label": "走校园大圈",
+            "minutes": 20,
+            "start": "17:05",
+            "end": "17:25"
+          },
+          {
+            "label": "返程",
+            "minutes": 5,
+            "start": "17:25",
+            "end": "17:30"
+          }
+        ]
+      },
+      "backup": {
+        "kind": "short_walk",
+        "title": "走校园小圈",
+        "total": 20,
+        "outside": true,
+        "group": false,
+        "travel": 10,
+        "prep": 0,
+        "duration": 10,
+        "spare": 80,
+        "conditions": [
+          "往返按 10 分钟估算"
+        ],
+        "estimated": [
+          "travel",
+          "prep",
+          "duration"
+        ],
+        "return_at": "17:20",
+        "timeline": [
+          {
+            "label": "去程",
+            "minutes": 5,
+            "start": "17:00",
+            "end": "17:05"
+          },
+          {
+            "label": "走校园小圈",
+            "minutes": 10,
+            "start": "17:05",
+            "end": "17:15"
+          },
+          {
+            "label": "返程",
+            "minutes": 5,
+            "start": "17:15",
+            "end": "17:20"
+          }
+        ]
+      },
+      "id": "P-3811da961c",
+      "energy_id": "F-42bc743e7c",
+      "weather_id": "G-cc525855bc",
+      "day": "2026-12-27",
+      "replaces": null
+    },
+    "engine": "local",
+    "forecast_status": "ready",
+    "kind": "plan",
+    "reply": "可以走校园大圈 20 分钟。算上往返，一共 30 分钟，预计 17:30 返回，还有 70 分钟机动时间。往返按 10 分钟估算。\n也可以走校园小圈，预计 17:20 返回。",
+    "ms": 1129.24
+  }
+}

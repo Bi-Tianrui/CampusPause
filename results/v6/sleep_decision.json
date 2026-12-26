@@ -1,0 +1,509 @@
+{
+  "device_sha256": "6bd3dfbf10b5d22280a830625683d86427f25e9e0eab3466d47c59b87d26e91e",
+  "diary": "current",
+  "diary_sha256": "30bbd8e943eb1b47674a623846010b3f88f44399d1f4fc91133a417ae39af027",
+  "experiment": {
+    "12_0": {
+      "all_vs_diary": {
+        "group": {
+          "auc_gain": 0.005717535170044917,
+          "auc_hi": 0.012270713008720022,
+          "auc_lo": -0.0008646443708139123,
+          "brier_cost": 0.0001574097475162783,
+          "brier_hi": 0.001816653245452584,
+          "brier_lo": -0.0012467003063420079,
+          "n_auc": 128,
+          "n_brier": 132
+        },
+        "time": {
+          "auc_gain": 0.02803126329361426,
+          "auc_hi": 0.04898534281622742,
+          "auc_lo": 0.009628752137354233,
+          "brier_cost": 0.00045064803044846173,
+          "brier_hi": 0.0018879947832035832,
+          "brier_lo": -0.000892871960240853,
+          "n_auc": 113,
+          "n_brier": 119
+        }
+      },
+      "gates": {
+        "brier_on_all": true,
+        "brier_on_matched": false,
+        "budget": false,
+        "fallback": true,
+        "onset": false,
+        "paired": true,
+        "ranking_on_all": true,
+        "ranking_vs_availability": true,
+        "ranking_vs_diary": true
+      },
+      "matched_vs_available": {
+        "group": {
+          "auc_gain": 0.011111150873633912,
+          "auc_hi": 0.019638310695206183,
+          "auc_lo": 0.0018743575553759114,
+          "brier_cost": 6.704879627896162e-05,
+          "brier_hi": 0.0023460470625182106,
+          "brier_lo": -0.001731288788211513,
+          "n_auc": 122,
+          "n_brier": 127
+        },
+        "time": {
+          "auc_gain": 0.024423820560405995,
+          "auc_hi": 0.04772373575514935,
+          "auc_lo": 0.002423611229929949,
+          "brier_cost": 8.618127366192997e-05,
+          "brier_hi": 0.0018872038119957769,
+          "brier_lo": -0.0017481527091612419,
+          "n_auc": 106,
+          "n_brier": 114
+        }
+      },
+      "matched_vs_diary": {
+        "group": {
+          "auc_gain": 0.008065400006096672,
+          "auc_hi": 0.017130190618829675,
+          "auc_lo": -0.0014502951915698872,
+          "brier_cost": 0.00038862558248141664,
+          "brier_hi": 0.0027412935196095304,
+          "brier_lo": -0.0015409705680336347,
+          "n_auc": 122,
+          "n_brier": 127
+        },
+        "time": {
+          "auc_gain": 0.02378271002474505,
+          "auc_hi": 0.04643579091631866,
+          "auc_lo": 0.0016008079145950205,
+          "brier_cost": 0.0010043992682033185,
+          "brier_hi": 0.003293950796057859,
+          "brier_lo": -0.0012793077375684685,
+          "n_auc": 106,
+          "n_brier": 114
+        }
+      },
+      "max_absent_difference": 0.0,
+      "passes": false,
+      "primary": false
+    },
+    "12_30": {
+      "all_vs_diary": {
+        "group": {
+          "auc_gain": 0.006851012974665738,
+          "auc_hi": 0.013909408891869332,
+          "auc_lo": 0.0002924149935973161,
+          "brier_cost": 1.3712446930056677e-05,
+          "brier_hi": 0.0014715600301979067,
+          "brier_lo": -0.0013038538644907563,
+          "n_auc": 128,
+          "n_brier": 132
+        },
+        "time": {
+          "auc_gain": 0.02685477008369141,
+          "auc_hi": 0.04288374559456482,
+          "auc_lo": 0.01154532841657342,
+          "brier_cost": 0.00019902004546194698,
+          "brier_hi": 0.001544143867347924,
+          "brier_lo": -0.0011024460200054229,
+          "n_auc": 113,
+          "n_brier": 119
+        }
+      },
+      "gates": {
+        "brier_on_all": true,
+        "brier_on_matched": false,
+        "budget": false,
+        "fallback": true,
+        "onset": false,
+        "paired": true,
+        "ranking_on_all": true,
+        "ranking_vs_availability": true,
+        "ranking_vs_diary": true
+      },
+      "matched_vs_available": {
+        "group": {
+          "auc_gain": 0.013850765125360156,
+          "auc_hi": 0.02449845138970679,
+          "auc_lo": 0.003925481812544324,
+          "brier_cost": -0.00016961303369373345,
+          "brier_hi": 0.0019227596428859194,
+          "brier_lo": -0.001960004300293137,
+          "n_auc": 122,
+          "n_brier": 127
+        },
+        "time": {
+          "auc_gain": 0.023631327767994422,
+          "auc_hi": 0.044133510464470754,
+          "auc_lo": 0.002656250413114218,
+          "brier_cost": -5.379467961268525e-05,
+          "brier_hi": 0.00200919512061491,
+          "brier_lo": -0.002003819909438955,
+          "n_auc": 105,
+          "n_brier": 114
+        }
+      },
+      "matched_vs_diary": {
+        "group": {
+          "auc_gain": 0.010828438998283096,
+          "auc_hi": 0.021621641457327846,
+          "auc_lo": -5.514523434226957e-05,
+          "brier_cost": 0.00025326941325703073,
+          "brier_hi": 0.002431598002434681,
+          "brier_lo": -0.0016528520511201977,
+          "n_auc": 122,
+          "n_brier": 127
+        },
+        "time": {
+          "auc_gain": 0.0251225927293047,
+          "auc_hi": 0.045873685444174625,
+          "auc_lo": 0.0024177132545606444,
+          "brier_cost": 0.0007179713378851629,
+          "brier_hi": 0.003184312020009619,
+          "brier_lo": -0.0016620649536962225,
+          "n_auc": 105,
+          "n_brier": 114
+        }
+      },
+      "max_absent_difference": 0.0,
+      "passes": false,
+      "primary": false
+    },
+    "12_60": {
+      "all_vs_diary": {
+        "group": {
+          "auc_gain": 0.007162141937197823,
+          "auc_hi": 0.013818094224164988,
+          "auc_lo": 0.0007225071626403988,
+          "brier_cost": -3.051010433608999e-05,
+          "brier_hi": 0.0015606967768067067,
+          "brier_lo": -0.00141833423921349,
+          "n_auc": 128,
+          "n_brier": 132
+        },
+        "time": {
+          "auc_gain": 0.02552790392854434,
+          "auc_hi": 0.04082702858325228,
+          "auc_lo": 0.010661826071602263,
+          "brier_cost": 3.196901307459962e-06,
+          "brier_hi": 0.0013411305610585558,
+          "brier_lo": -0.001322273718939993,
+          "n_auc": 113,
+          "n_brier": 119
+        }
+      },
+      "gates": {
+        "brier_on_all": true,
+        "brier_on_matched": false,
+        "budget": false,
+        "fallback": true,
+        "onset": false,
+        "paired": false,
+        "ranking_on_all": true,
+        "ranking_vs_availability": true,
+        "ranking_vs_diary": true
+      },
+      "matched_vs_available": {
+        "group": {
+          "auc_gain": 0.012740904799540747,
+          "auc_hi": 0.023263909174170577,
+          "auc_lo": 0.002498760611690509,
+          "brier_cost": -0.0001395725615758336,
+          "brier_hi": 0.002508898735322342,
+          "brier_lo": -0.0022689770083255925,
+          "n_auc": 122,
+          "n_brier": 127
+        },
+        "time": {
+          "auc_gain": 0.017050635525807423,
+          "auc_hi": 0.03779140266773889,
+          "auc_lo": -0.004238126588877533,
+          "brier_cost": 0.00024778542691722487,
+          "brier_hi": 0.0024652031209199537,
+          "brier_lo": -0.0017680862411352143,
+          "n_auc": 104,
+          "n_brier": 114
+        }
+      },
+      "matched_vs_diary": {
+        "group": {
+          "auc_gain": 0.00823949512862225,
+          "auc_hi": 0.018686972287643443,
+          "auc_lo": -0.0025312715203217213,
+          "brier_cost": 0.0004149059494016037,
+          "brier_hi": 0.003118491959385857,
+          "brier_lo": -0.0019261523620988932,
+          "n_auc": 122,
+          "n_brier": 127
+        },
+        "time": {
+          "auc_gain": 0.0190422751699092,
+          "auc_hi": 0.040409887131084656,
+          "auc_lo": -0.002784368012737134,
+          "brier_cost": 0.0012404123023246302,
+          "brier_hi": 0.0038860528518503018,
+          "brier_lo": -0.001172695425828919,
+          "n_auc": 104,
+          "n_brier": 114
+        }
+      },
+      "max_absent_difference": 0.0,
+      "passes": false,
+      "primary": false
+    },
+    "9_0": {
+      "all_vs_diary": {
+        "group": {
+          "auc_gain": 0.006261417756235169,
+          "auc_hi": 0.012245130269757787,
+          "auc_lo": 0.00031626774190105503,
+          "brier_cost": -4.413032969601225e-05,
+          "brier_hi": 0.0010868955737697672,
+          "brier_lo": -0.0010921797896669232,
+          "n_auc": 128,
+          "n_brier": 132
+        },
+        "time": {
+          "auc_gain": 0.009621757581099552,
+          "auc_hi": 0.021106469950968685,
+          "auc_lo": -0.001546161891908822,
+          "brier_cost": 0.001038254087859574,
+          "brier_hi": 0.0025292899616674042,
+          "brier_lo": -0.0003725841098016745,
+          "n_auc": 113,
+          "n_brier": 119
+        }
+      },
+      "gates": {
+        "brier_on_all": false,
+        "brier_on_matched": false,
+        "budget": false,
+        "fallback": true,
+        "onset": false,
+        "paired": false,
+        "ranking_on_all": true,
+        "ranking_vs_availability": false,
+        "ranking_vs_diary": false
+      },
+      "matched_vs_available": {
+        "group": {
+          "auc_gain": 0.014660395332691567,
+          "auc_hi": 0.02883780755949359,
+          "auc_lo": 0.0013442822190426799,
+          "brier_cost": -4.719124816485188e-05,
+          "brier_hi": 0.0026933539691923083,
+          "brier_lo": -0.0023382074896976086,
+          "n_auc": 117,
+          "n_brier": 123
+        },
+        "time": {
+          "auc_gain": -0.01894973459208713,
+          "auc_hi": 0.014621673204447749,
+          "auc_lo": -0.054733808447815384,
+          "brier_cost": 0.004875106579388574,
+          "brier_hi": 0.012069392359396419,
+          "brier_lo": -0.0008349401088645501,
+          "n_auc": 103,
+          "n_brier": 112
+        }
+      },
+      "matched_vs_diary": {
+        "group": {
+          "auc_gain": 0.012911564579326254,
+          "auc_hi": 0.028673464811779813,
+          "auc_lo": -0.0022390265465090965,
+          "brier_cost": 0.001229376953483607,
+          "brier_hi": 0.0045400865111002945,
+          "brier_lo": -0.0018961207783398598,
+          "n_auc": 117,
+          "n_brier": 123
+        },
+        "time": {
+          "auc_gain": -0.012762183421137895,
+          "auc_hi": 0.019674776512885794,
+          "auc_lo": -0.04769153988311782,
+          "brier_cost": 0.006485701640167036,
+          "brier_hi": 0.014182737469420788,
+          "brier_lo": 0.0003282436804063088,
+          "n_auc": 103,
+          "n_brier": 112
+        }
+      },
+      "max_absent_difference": 0.0,
+      "passes": false,
+      "primary": false
+    },
+    "9_30": {
+      "all_vs_diary": {
+        "group": {
+          "auc_gain": 0.0029283981939705454,
+          "auc_hi": 0.008228764266549891,
+          "auc_lo": -0.002774405739863662,
+          "brier_cost": 0.00024976293373578026,
+          "brier_hi": 0.0017522900687518808,
+          "brier_lo": -0.000899124269020047,
+          "n_auc": 128,
+          "n_brier": 132
+        },
+        "time": {
+          "auc_gain": 0.0026167204351152376,
+          "auc_hi": 0.012009507069125461,
+          "auc_lo": -0.007051435468656372,
+          "brier_cost": 0.0011785580142758116,
+          "brier_hi": 0.0023902016078909947,
+          "brier_lo": 1.538622413686679e-05,
+          "n_auc": 113,
+          "n_brier": 119
+        }
+      },
+      "gates": {
+        "brier_on_all": false,
+        "brier_on_matched": false,
+        "budget": false,
+        "fallback": true,
+        "onset": false,
+        "paired": false,
+        "ranking_on_all": true,
+        "ranking_vs_availability": false,
+        "ranking_vs_diary": false
+      },
+      "matched_vs_available": {
+        "group": {
+          "auc_gain": 0.01962394575546762,
+          "auc_hi": 0.03565918638861747,
+          "auc_lo": 0.005490956085015283,
+          "brier_cost": -0.00012897083936675035,
+          "brier_hi": 0.004067150677931395,
+          "brier_lo": -0.003254571433047549,
+          "n_auc": 111,
+          "n_brier": 121
+        },
+        "time": {
+          "auc_gain": -0.022406098223646722,
+          "auc_hi": 0.011231583295071328,
+          "auc_lo": -0.05924127476899036,
+          "brier_cost": 0.009347103489549617,
+          "brier_hi": 0.020242198680160958,
+          "brier_lo": 0.00011666515252324612,
+          "n_auc": 94,
+          "n_brier": 109
+        }
+      },
+      "matched_vs_diary": {
+        "group": {
+          "auc_gain": 0.017292950474099636,
+          "auc_hi": 0.035221304296678885,
+          "auc_lo": 0.0009254909100881087,
+          "brier_cost": 0.0011310365810897531,
+          "brier_hi": 0.005665633815041908,
+          "brier_lo": -0.002475190622953247,
+          "n_auc": 111,
+          "n_brier": 121
+        },
+        "time": {
+          "auc_gain": -0.02213325916467241,
+          "auc_hi": 0.01311692546025005,
+          "auc_lo": -0.06199789600855955,
+          "brier_cost": 0.013876172222203827,
+          "brier_hi": 0.026455982458321585,
+          "brier_lo": 0.0036004259649143346,
+          "n_auc": 94,
+          "n_brier": 109
+        }
+      },
+      "max_absent_difference": 0.0,
+      "passes": false,
+      "primary": true
+    },
+    "9_60": {
+      "all_vs_diary": {
+        "group": {
+          "auc_gain": 0.005112737458233658,
+          "auc_hi": 0.011014440176190441,
+          "auc_lo": -0.0008425624909958008,
+          "brier_cost": 0.00032989666813543753,
+          "brier_hi": 0.0019009227933382974,
+          "brier_lo": -0.0008360692693632387,
+          "n_auc": 128,
+          "n_brier": 132
+        },
+        "time": {
+          "auc_gain": -0.003806222474023854,
+          "auc_hi": 0.004686642922258849,
+          "auc_lo": -0.012615780499880979,
+          "brier_cost": 0.0014377812881622672,
+          "brier_hi": 0.0025336119150243604,
+          "brier_lo": 0.00041221017696887866,
+          "n_auc": 113,
+          "n_brier": 119
+        }
+      },
+      "gates": {
+        "brier_on_all": false,
+        "brier_on_matched": false,
+        "budget": false,
+        "fallback": true,
+        "onset": false,
+        "paired": false,
+        "ranking_on_all": false,
+        "ranking_vs_availability": false,
+        "ranking_vs_diary": false
+      },
+      "matched_vs_available": {
+        "group": {
+          "auc_gain": 0.011137734659838772,
+          "auc_hi": 0.03684992765080868,
+          "auc_lo": -0.015254195116988493,
+          "brier_cost": -0.0024372701808592543,
+          "brier_hi": 0.0036966261211208496,
+          "brier_lo": -0.007964064076786225,
+          "n_auc": 105,
+          "n_brier": 120
+        },
+        "time": {
+          "auc_gain": -0.03329479068238447,
+          "auc_hi": 0.018275151668712013,
+          "auc_lo": -0.08746079818439978,
+          "brier_cost": 0.011183863038038776,
+          "brier_hi": 0.023463331787762016,
+          "brier_lo": 0.000927898247789216,
+          "n_auc": 82,
+          "n_brier": 106
+        }
+      },
+      "matched_vs_diary": {
+        "group": {
+          "auc_gain": 0.014478564328115217,
+          "auc_hi": 0.037748447132181596,
+          "auc_lo": -0.010159075916788052,
+          "brier_cost": -0.001749243402741806,
+          "brier_hi": 0.005148625060375705,
+          "brier_lo": -0.008761062541840612,
+          "n_auc": 105,
+          "n_brier": 120
+        },
+        "time": {
+          "auc_gain": -0.05211728220509712,
+          "auc_hi": 0.004015823213827346,
+          "auc_lo": -0.11313400511497804,
+          "brier_cost": 0.016390705722278576,
+          "brier_hi": 0.030780135794823117,
+          "brier_lo": 0.004353426863150866,
+          "n_auc": 82,
+          "n_brier": 106
+        }
+      },
+      "max_absent_difference": 0.0,
+      "passes": false,
+      "primary": false
+    }
+  },
+  "receipts": {
+    "device.py": "747a9cd5c0bf0e8cb244c658caff192566d5a57618dc6f53f3571758bd5dffc3",
+    "device_report.py": "80d078d99b188a712879d493bf10cc1c1d280fa64189647e6a9b833377d10e9c",
+    "diary.py": "53dddb2b21c1371971682a2b7ef3a225d581d37394ebcdb7915a17d2e1fcf828",
+    "gates.py": "986845b56fbb094eff1056e854349b89cd329b89d2c63e3cb3dc9bd00b48f78c",
+    "scores.py": "16431fd41bad02912b149ea224ed191ca77ac9f6fb38514b7c5f1542dec97259",
+    "sleep.py": "91fc17c35dcc91fa35d86b3d81f54fa64601bae6f9537d73418a6e518bcfd4c0"
+  },
+  "use_at_09": false,
+  "use_at_12": false
+}

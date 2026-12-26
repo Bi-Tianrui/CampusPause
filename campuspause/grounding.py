@@ -3,6 +3,8 @@
 import re
 import unicodedata
 
+from .intent import FALLBACK, self_statement
+
 
 # A quote alone is insufficient: “想去游泳” is not evidence for an indoor-only
 # constraint. These broad cues guard the subject of a quote. The provider still
@@ -64,6 +66,9 @@ def supported(key, value, quote, question):
     text, span = compact(question), compact(quote)
     if len(span) < 2 or span not in text or "〔已隐藏〕" in span:
         return False
+    text = self_statement(text)
+    if span not in text:
+        return False
     left = text[: text.index(span)]
     # Do not let a provider quote only the object of a negation or a report
     # about someone else. Explicit negatives are handled by the local route.
@@ -91,7 +96,7 @@ def supported(key, value, quote, question):
             quantities == [str(value)]
             and bool(re.search(MINUTE_ROLES[key], span))
             and not re.search("单程|分别|各", span)
-            and not re.search("备选|不行|来不及|否则|或者", left + span)
+            and not FALLBACK.search(left + span)
         )
     if key == "when":
         return bool(
@@ -101,10 +106,12 @@ def supported(key, value, quote, question):
         return value.removesuffix("市") in span
     # Opening status and authorizations can only come from the host.
     if key in ("activity", "alternative"):
-        is_backup = bool(re.search(r"备选|不行|不成|来不及|否则|不够|或者", left + span))
+        is_backup = bool(FALLBACK.search(left + span))
         return is_backup == (key == "alternative") and bool(
             re.search(GOALS.get(value, r"(?!)"), span)
         )
+    if key in ("place", "company", "preference") and FALLBACK.search(left + span):
+        return False
     cue = CUES.get(key, {}).get(value)
     return bool(cue and re.search(cue, span))
 
@@ -119,6 +126,13 @@ def reconcile(question, local, args, meta):
             continue
         if key == "city":
             value = value.removesuffix("市")
+        if key == "avoid":
+            if set(value) == set(updates.get(key, ())):
+                meta["confirmed"].append(key)
+            else:
+                meta["rejected"].append(key)
+                meta["issues"].append(dict(stage="validation", reason="conflict_avoid"))
+            continue
         if key in updates:
             if updates[key] == value:
                 meta["confirmed"].append(key)

@@ -1,0 +1,17 @@
+﻿group,fold,method,rank_triggered
+Q1,G1,A_week,False
+Q1,G2,A_week,False
+Q1,G3,A_week,False
+Q1,G4,A_week,False
+Q1,G5,A_week,False
+Q1,T1,A,False
+Q1,T2,A,False
+Q1,T3,A_week,False
+F6,G1,A,True
+F6,G2,A,False
+F6,G3,A,True
+F6,G4,A,True
+F6,G5,A_week,False
+F6,T1,A_week,False
+F6,T2,A,True
+F6,T3,AH_week,False

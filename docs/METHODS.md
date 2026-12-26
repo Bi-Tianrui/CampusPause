@@ -6,7 +6,7 @@
 
 给定同一个人在目标日 D 前已经完成的日记，估计其在 D 日晚间回顾全天时，身体精力自评 Q4 落在 1 或 2 分的概率。输出是一个有明确时间范围的概率。模型没有关于即时体能、可承受运动量、心理诊断或某项活动是否有效的监督信号。
 
-数据取自 [Human Rhythms 每日问卷的固定版本](https://github.com/HAI-lab-UVA/Human-Rhythms-Dataset/tree/3fe83300ca9726a1ff6755d235347bc63a976022/Cleaned_Raw_Data/Surveys/Daily_Surveys)。在目录层面对 165 人分组，开发组 132 人。33 人的留出答卷未用于本轮实验。早期方案参考过全库汇总，开发组内也比较过多种设定，以下结果仅作内部开发证据。
+数据取自 [Human Rhythms 每日问卷的固定版本](https://github.com/HAI-lab-UVA/Human-Rhythms-Dataset/tree/3fe83300ca9726a1ff6755d235347bc63a976022/Cleaned_Raw_Data/Surveys/Daily_Surveys)。在目录层面对 165 人分组，开发组 132 人。33 人的留出答卷未参与训练、选型和调参。早期方案参考过全库汇总，开发组内也比较过多种设定。下文保留原开发实验，后续见 [V6 候选及手环研究](V6模型选择.md)与[冻结后的一次终评](V6验证.md)。
 
 | 开发组筛选步骤 | 剩余数量 |
 | --- | ---: |

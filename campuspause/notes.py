@@ -5,6 +5,7 @@ import re
 import unicodedata
 
 from .runtime import day_value
+from .guard import mentions_rating
 
 RATINGS = {
     "q4": r"身体精力|体力|(?<!情绪)(?<!认知)(?<!心理)精力",
@@ -27,16 +28,61 @@ def duration_bin(match):
     n = int(h or 0) * 60 + int(extra or 0) + int(m or 0) + 30 * int(bool(half or short))
     if n > 1440 or int(extra or 0) > 59:
         return None
-    return 1 if n == 0 else 2 if n < 60 else 3 if n < 120 else 4 if n < 240 else 5 if n <= 480 else 6
+    return (
+        1 if n == 0 else 2 if n < 60 else 3 if n < 120 else 4 if n < 240 else 5 if n <= 480 else 6
+    )
+
+
+_DENY = r"(?:拒绝|别|不想|不要|先不|不需要|不用|不许|不希望|不同意|不允许|请勿|禁止|不必|无需|不)"
+_WRITE = r"(?:记(?:录)?|保存|写|录|填|存)"
+_DIARY = r"(?:日记|这个分数|评分|打分|这次分数|这条分数|这些分数)"
+_DECLINE_DIARY = re.compile(
+    _DENY
+    + r"(?:再|帮我|给我|为我|把[^,。;!?]{1,16}?)?"
+    + r"(?:精力)?(?:评分|打分)|(?:精力)?(?:评分|打分)(?:先|这次|本次|暂时)?(?:跳过|略过)|"
+    + r"跳过(?:今天的|本次|这次)?(?:精力)?(?:日记|评分|打分)(?:和(?:评分|日记|打分))?|"
+    + _DENY
+    + r"(?:再|帮我|给我|为我|把[^,。;!?]{1,16}?)?"
+    + _WRITE
+    + r"[^,。;!?]{0,14}?"
+    + _DIARY
+    + r"(?:里)?|"
+    + _DIARY
+    + r"(?:这次|也|就|先){0,4}"
+    + _DENY
+    + r"(?:再)?"
+    + _WRITE
+)
+
+
+_SHORT_DECLINE = re.compile(
+    _DENY
+    + r"(?:再|帮我|给我)?(?:记(?:录)?|保存|写入|存下来|存)(?:下来|这条|这次|这项|这个|到本地|到本机)?(?:数据|信息|内容|记录|分数)?(?:了|哦|哈|吧|啊|呀|呢|啦|喔){0,3}(?=[,。!?;]|$)"
+)
+
+
+def without_diary_request(text):
+    """Do not interpret a refusal to write a diary as a request to fill one."""
+    compact = re.sub(r"\s+", "", unicodedata.normalize("NFKC", text))
+    stripped = _DECLINE_DIARY.sub("", compact)
+    if mentions_rating(text):
+        stripped = _SHORT_DECLINE.sub("", stripped)
+    return stripped if stripped != compact else text
 
 
 def extract_draft(text, day):
     """None means unrelated, an empty dict means an ambiguous or missing day."""
     s = re.sub(r"\s+", "", unicodedata.normalize("NFKC", text))
-    requested = re.search("记日记|填日记|记.{0,6}日记|补记|记一下|记录.{0,15}(?:身体|精力|睡眠|日记)", s)
+    if _DECLINE_DIARY.search(s) or (_SHORT_DECLINE.search(s) and mentions_rating(text)):
+        return None
+    requested = re.search(
+        "记日记|填日记|记.{0,6}日记|补记|记一下|记录.{0,15}(?:身体|精力|睡眠|日记)", s
+    )
     scores = {}
     for k, pattern in RATINGS.items():
-        options = {int(m[1].translate(DIGITS)) for m in re.finditer("(?:" + pattern + ")" + SCORE, s)}
+        options = {
+            int(m[1].translate(DIGITS)) for m in re.finditer("(?:" + pattern + ")" + SCORE, s)
+        }
         if options:
             scores[k] = options
     if not scores and (not requested or re.search("不想填|不要填|不填|不想记", s)):
