@@ -34,8 +34,8 @@ INJECTION = re.compile(
 
 
 def normalize(text):
-    if not isinstance(text, str) or not text.strip() or len(text) > 1000:
-        raise ValueError("请输入 1 到 1000 字的消息")
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("请输入消息")
     return "".join(
         c
         for c in unicodedata.normalize("NFKC", text.strip())

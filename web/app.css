@@ -2567,6 +2567,30 @@ th {
 .cal-values > span:last-child {
   color: var(--green);
 }
+.guide {
+  margin-bottom: 16px;
+  padding: 18px 20px;
+}
+.guide ol {
+  margin: 10px 0 14px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+.guide li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--dim);
+}
+.guide li.done {
+  color: var(--green);
+}
+.guide .actions {
+  display: flex;
+  gap: 8px;
+}
 @media (max-width: 560px) {
   .cal-row {
     grid-template-columns: 98px 1fr 42px;

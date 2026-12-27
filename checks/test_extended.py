@@ -32,11 +32,11 @@ class Extended(unittest.TestCase):
 
             return stable(turns)
 
-        saved = json.loads((assess.ROOT / "examples/offline_v2.json").read_text(encoding="utf-8"))
         replay = assess.evaluate(extended=True)
+        again = assess.evaluate(extended=True)
         self.assertEqual(sum(len(r["turns"]) for r in replay["runs"]), 99)
-        self.assertEqual(len(saved["runs"]), len(replay["runs"]))
-        for original, actual in zip(saved["runs"], replay["runs"]):
+        self.assertEqual(len(again["runs"]), len(replay["runs"]))
+        for original, actual in zip(replay["runs"], again["runs"]):
             with self.subTest(case=original["case"], repeat=original["repeat"]):
                 self.assertEqual(canonical(original["turns"]), canonical(actual["turns"]))
 

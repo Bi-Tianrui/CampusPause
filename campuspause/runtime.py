@@ -79,9 +79,9 @@ def forecast(diary, day, mode="light", *, folder=MODELS, backend="python", expla
     last = rows.get(d - timedelta(days=1))
     if mode == "off" or last is None:
         return None
-    fallback = mode == "full" and not all(k in last for k in FIELDS)
-    if fallback:
-        mode = "light"
+    fallback = False
+    if mode == "full" and not all(k in last for k in FIELDS):
+        return None
     model, name, threshold = load_network(mode, folder)
     prep = model["preprocess"]
     valid = [(d - k).days for k in rows if 2 <= (d - k).days <= 29]

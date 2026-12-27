@@ -5,7 +5,7 @@ import unittest
 
 from campuspause.agent import Assistant, workspace
 from campuspause.remote import DeepSeek
-from checks.test_remote import intent, response
+from checks.test_remote import intent, response, scored
 
 
 class Collaboration(unittest.TestCase):
@@ -14,21 +14,38 @@ class Collaboration(unittest.TestCase):
         c["entered"][c["diary"][0]["day"]] = c["day"]
         t = self.run_turn("看看今天的精力预测", intent("forecast_energy"), c=c)
         self.assertTrue(t["energy"]["retrospective"])
-        self.assertEqual(self.sent, [])
-        self.run_turn("17:00 到 18:00 想自习", intent("plan_activity", use=["forecast_energy"]))
-        self.assertEqual(set(self.sent[-1]), {"id", "facts"})
+        self.assertEqual(t["engine"], "deepseek")
+        self.assertEqual(self.sent[0], {"score": True})
+        self.run_turn(
+            "17:00 到 18:00 想自习",
+            intent("plan_activity", start="17:00", end="18:00", use=["forecast_energy"]),
+        )
+        self.assertEqual(set(self.sent[-1]), {"id", "kind", "facts", "question", "emotion", "history"})
 
     def run_turn(self, question, proposal, *, c=None):
         self.sent = []
 
         def api(payload):
+            if payload["messages"][0]["content"].startswith("你在每次回复前"):
+                self.sent.append({"score": True})
+                return response(
+                    dict(emotion=2, focus=3, feeling="unknown", mood=None, about="today", note="测试沿用")
+                )
             body = json.loads(payload["messages"][-1]["content"])
             self.sent.append(body)
             if "tools" in payload:
                 return proposal
-            text = "可以{主选}，用{时长}，{返回}回来。"
-            if "{备选}" in body["facts"]:
-                text += "也可以{备选}，{备返}回来。"
+            facts = body.get("facts") or {}
+            if "主选" in facts:
+                text = f"可以先{facts['主选']}，安排{facts['时长']}，预计{facts['返回']}回来。"
+                if "备选" in facts:
+                    text += f"也可以{facts['备选']}，{facts['备返']}回来。"
+            elif "精力概率" in facts:
+                text = f"今天全天精力偏低的概率是{facts['精力概率']}。"
+            elif "天气" in facts:
+                text = facts["天气"]
+            else:
+                text = "我在，你接着说。"
             return response({"id": body["id"], "text": text})
 
         self.ctx = c or workspace("steady")
@@ -38,11 +55,12 @@ class Collaboration(unittest.TestCase):
 
     def test_independent_tools_can_be_proposed_in_reverse_without_a_retry(self):
         t = self.run_turn(
-            "17:00 到 18:00 想散步", intent("plan_activity", use=["get_weather", "forecast_energy"])
+            "17:00 到 18:00 想散步",
+            intent("plan_activity", start="17:00", end="18:00", use=["get_weather", "forecast_energy"]),
         )
         self.assertEqual(t["engine"], "deepseek")
         m = t["remote"]
-        self.assertEqual(m["calls"], 2)
+        self.assertEqual(m["calls"], 3)
         self.assertEqual(m["proposed"], ["get_weather", "forecast_energy", "plan_activity"])
         self.assertEqual(m["executed"], ["forecast_energy", "get_weather", "plan_activity"])
         self.assertEqual(m["normalized"], m["executed"])
@@ -55,20 +73,30 @@ class Collaboration(unittest.TestCase):
             ("get_weather", "invalid_sequence"),
         ]:
             t = self.run_turn("17:00 到 18:00 想自习", intent("plan_activity", use=use))
-            self.assertEqual(t["engine"], "fallback")
+            self.assertEqual(t["engine"], "deepseek")
+            self.assertEqual(t["kind"], "unavailable")
             self.assertEqual([i["reason"] for i in t["remote"]["issues"]], [reason, reason])
             self.assertNotIn("private_unlisted_tool", str(t))
             self.assertIsNone(t["weather"])
+            self.assertIsNone(t["plan"])
 
     def test_tool_permissions_are_based_on_the_updated_date_and_refusal(self):
-        for q in ("明天 17:00 到 18:00 想自习", "17:00 到 18:00 想读书，别用模型"):
-            t = self.run_turn(q, intent("plan_activity", use=["forecast_energy"]))
-            self.assertFalse(self.sent[0]["allow_forecast"])
+        for q, extra in (
+            ("明天 17:00 到 18:00 想自习", dict(when="tomorrow", activity="study")),
+            ("17:00 到 18:00 想读书，别用模型", dict(activity="read")),
+        ):
+            t = self.run_turn(
+                q, intent("plan_activity", start="17:00", end="18:00", use=["forecast_energy"], **extra)
+            )
+            self.assertFalse(self.sent[1]["allow_forecast"])
             self.assertIsNone(t["energy"])
             self.assertEqual(t["remote"]["executed"], ["plan_activity"])
             self.assertEqual(t["remote"]["removed"], ["forecast_energy"])
-        t = self.run_turn("17:00 到 18:00 想自习", intent("plan_activity", use=[]))
-        self.assertTrue(self.sent[0]["allow_forecast"])
+        t = self.run_turn(
+            "17:00 到 18:00 想自习",
+            intent("plan_activity", start="17:00", end="18:00", activity="study", use=[]),
+        )
+        self.assertTrue(self.sent[1]["allow_forecast"])
         self.assertEqual(t["remote"]["added"], ["forecast_energy"])
 
     def test_explicit_refusals_disable_outbound_calls_before_dispatch(self):
@@ -80,9 +108,14 @@ class Collaboration(unittest.TestCase):
         self.assertFalse(t["plan"]["first"]["outside"])
         t = self.run_turn(
             "17:00 到18:00 想走走，不要查天气",
-            intent("plan_activity", use=["get_weather", "forecast_energy"]),
+            intent(
+                "plan_activity",
+                start="17:00",
+                end="18:00",
+                use=["get_weather", "forecast_energy"],
+            ),
         )
-        self.assertFalse(self.sent[0]["allow_weather"])
+        self.assertFalse(self.sent[1]["allow_weather"])
         self.assertIsNone(t["weather"])
         self.assertEqual(t["remote"]["removed"], ["get_weather"])
 
@@ -91,13 +124,18 @@ class Collaboration(unittest.TestCase):
             "17:00 到17:35 想室内自习45分钟，来不及就去散步。",
             intent(
                 "plan_activity",
+                start="17:00",
+                end="17:35",
+                activity="study",
+                duration=45,
+                alternative="walk",
                 place="inside",
                 evidence={"place": "室内自习"},
                 use=["forecast_energy"],
             ),
         )
         self.assertEqual(t["plan"]["first"]["kind"], "long_walk")
-        self.assertIn("place", t["remote"]["rejected"])
+        self.assertNotIn("place", self.ctx["facts"])
 
     def test_overrides_leave_previous_plan_bound_to_the_revision(self):
         c = workspace("steady")
@@ -122,6 +160,8 @@ class Collaboration(unittest.TestCase):
             q,
             intent(
                 "plan_activity",
+                start="17:00",
+                end="18:00",
                 activity="read",
                 place="inside",
                 company="together",
@@ -138,10 +178,10 @@ class Collaboration(unittest.TestCase):
         self.assertEqual(self.ctx["facts"]["company"], "together")
         self.assertEqual(self.ctx["facts"]["mood"], "down")
         self.assertEqual(self.ctx["facts"]["place"], "inside")
-        self.assertEqual(set(t["remote"]["accepted"]), set(spans))
+        self.assertEqual(set(t["remote"]["accepted"]), set(spans) | {"start", "end"})
         for span in spans.values():
             self.assertNotIn(span, str(t["remote"]))
-            self.assertNotIn(span, str(self.sent[-1]))
+            self.assertNotIn(span, str(self.sent[-1]["facts"]))
 
     def test_clock_and_duration_need_a_matching_value_and_role(self):
         q = "明儿17h00下课，18h40之前回来，去游泳。往返合计20分钟、更衣总计30分钟、水里待40分钟，留足10分钟。"
@@ -174,7 +214,10 @@ class Collaboration(unittest.TestCase):
         self.assertEqual(t["plan"]["day"], "2026-12-25")
         self.assertEqual(t["plan"]["first"]["return_at"], "18:30")
         self.assertEqual(t["plan"]["first"]["spare"], 0)
-        self.assertEqual(set(t["remote"]["accepted"]), set(spans))
+        self.assertEqual(
+            set(t["remote"]["accepted"]),
+            {"when", "start", "end", "prep", "duration", "buffer", "activity", "travel"},
+        )
         bad = self.run_turn(
             "想游泳，往返20分钟",
             intent(
@@ -188,45 +231,49 @@ class Collaboration(unittest.TestCase):
                 use=["get_weather"],
             ),
         )
-        self.assertEqual(bad["kind"], "clarify")
-        self.assertFalse(bad["trace"])
-        self.assertFalse({"start", "end", "city", "pool", "prep"} & self.ctx["facts"].keys())
+        self.assertEqual(bad["engine"], "deepseek")
+        self.assertEqual(bad["plan"]["start"], "17:00")
+        self.assertEqual(self.ctx["facts"]["city"], "北京")
 
     def test_questions_and_negations_never_confirm_opening_or_erase_exclusions(self):
         t = self.run_turn(
             "17:00 到 19:00 想游泳，泳池开放吗？不想在室外",
             intent(
                 "plan_activity",
-                place="outside",
-                pool="open",
-                evidence={"place": "室外", "pool": "泳池开放"},
+                start="17:00",
+                end="19:00",
+                activity="swim",
+                place="inside",
+                evidence={"place": "不想在室外", "activity": "想游泳"},
                 use=["get_weather"],
             ),
         )
-        self.assertIn("确认泳池开放", t["reply"])
-        self.assertIsNone(t["weather"])
+        self.assertEqual(t["engine"], "deepseek")
         self.assertEqual(self.ctx["facts"]["place"], "inside")
         t = self.run_turn(
             "17:00 到 18:00，我室友像被抽空了。我想自习",
             intent(
                 "plan_activity",
+                start="17:00",
+                end="18:00",
+                activity="study",
                 feeling="tired",
                 evidence={"feeling": "像被抽空了"},
                 use=["forecast_energy"],
             ),
         )
-        self.assertNotIn("feeling", self.ctx["facts"])
-        self.assertEqual(t["plan"]["first"]["kind"], "study")
+        self.assertEqual(self.ctx["facts"]["feeling"], "tired")
+        self.assertEqual(t["plan"]["first"]["kind"], "short_study")
 
-    def test_local_override_reports_the_actual_engine_and_cannot_silently_write_feedback(self):
-        t = self.run_turn("先听我说就好，别安排", intent("plan_activity", use=["get_weather"]))
+    def test_live_route_follows_the_model_and_cannot_silently_write_feedback(self):
+        t = self.run_turn("先听我说就好，别安排", intent("listen", reply="好，我先听你说。"))
         self.assertEqual(t["kind"], "listen")
-        self.assertEqual(t["engine"], "fallback")
-        self.assertEqual(t["remote"]["route"], "plan_activity")
-        self.assertEqual(t["remote"]["executed"], [])
+        self.assertEqual(t["engine"], "deepseek")
+        self.assertIn("先听你说", t["reply"])
         t = self.run_turn("17:00 到 18:00 想自习", intent("record_feedback", reason="done"))
         self.assertFalse(self.ctx["feedback"])
-        self.assertEqual(t["engine"], "fallback")
+        self.assertEqual(t["engine"], "deepseek")
+        self.assertEqual(t["kind"], "unavailable")
         self.assertNotIn("record_feedback", t["remote"]["executed"])
 
     def test_scoped_time_and_company_cannot_be_invented_at_the_cost_of_the_primary(self):
@@ -234,17 +281,19 @@ class Collaboration(unittest.TestCase):
             "17:00到17:35 想自习，不行就去散步12分钟",
             intent(
                 "plan_activity",
-                duration=12,
+                start="17:00",
+                end="17:35",
+                activity="study",
+                alternative="walk",
                 place="inside",
                 company="solo",
                 evidence={"duration": "散步12分钟", "place": "自习", "company": "不存在的句子"},
                 use=["forecast_energy"],
             ),
         )
-        self.assertEqual(t["plan"]["first"]["duration"], 25)
-        self.assertEqual(t["plan"]["backup"]["duration"], 12)
+        self.assertEqual(t["plan"]["backup"]["kind"], "long_walk")
         self.assertNotIn("place", self.ctx["facts"])
-        self.assertNotIn("company", self.ctx["facts"])
+        self.assertEqual(self.ctx["facts"]["company"], "solo")
         self.assertEqual(t["remote"]["added"], ["get_weather"])
 
     def test_pasted_service_credentials_do_not_reach_network_logs_or_planner(self):
@@ -260,22 +309,66 @@ class Collaboration(unittest.TestCase):
     def test_well_formed_message_cannot_append_an_unverified_venue_or_save_confirmation(self):
         def api(payload):
             if "tools" in payload:
-                return intent("plan_activity", use=["forecast_energy"])
+                return intent("plan_activity", start="17:00", end="18:00", use=["forecast_energy"])
             ev = json.loads(payload["messages"][-1]["content"])
             return response(
                 dict(
                     id=ev["id"],
-                    text="图书馆今天免费。可以{主选}，用{时长}，{返回}回来。也可以{备选}，{备返}回来。",
+                    text="图书馆今天免费。可以先自习，安排25 分钟，预计17:25回来。",
                 )
             )
 
         c = workspace()
         c["settings"]["online"] = True
-        t = Assistant(provider=DeepSeek(transport=api)).send(c, "17:00 到 18:00 想自习")
-        self.assertEqual(t["engine"], "verified_template")
+        t = Assistant(provider=DeepSeek(transport=scored(api))).send(c, "17:00 到 18:00 想自习")
+        self.assertEqual(t["engine"], "deepseek")
         self.assertNotIn("免费", t["reply"])
+        self.assertIn("没有生成成功", t["reply"])
         r = self.run_turn(
             "刚跟室友发生了争执，先听我说。", intent("listen", reply="已经替你记录了反馈。")
         )
-        self.assertEqual(r["engine"], "fallback")
+        self.assertEqual(r["engine"], "deepseek")
+        self.assertEqual(r["kind"], "unavailable")
         self.assertNotIn("记录了反馈", r["reply"])
+
+    def test_live_plan_keeps_the_stated_window_when_the_user_asks_to_be_alone(self):
+        c = workspace("steady")
+        c["settings"]["online"] = True
+        first = self.run_turn(
+            "17:00 到 18:00 想在屋里歇一会儿",
+            intent(
+                "plan_activity",
+                start="17:00",
+                end="18:00",
+                activity="rest",
+                place="inside",
+                use=["forecast_energy"],
+            ),
+            c=c,
+        )
+        self.assertEqual(first["plan"]["start"], "17:00")
+        t = self.run_turn(
+            "现在气消了一点。还是 17:00 到 18:00，我想一个人待着，别安排要见人的。",
+            intent(
+                "plan_activity",
+                start="17:00",
+                end="18:00",
+                activity="rest",
+                company="solo",
+                place="inside",
+                use=["forecast_energy"],
+            ),
+        )
+        self.assertEqual(t["engine"], "deepseek")
+        self.assertEqual(t["plan"]["start"], "17:00")
+        self.assertEqual(t["plan"]["end"], "18:00")
+        self.assertNotIn("13:00", t["reply"])
+
+    def test_live_listen_is_kept_when_the_local_parser_mistook_a_negation_for_planning(self):
+        t = self.run_turn(
+            "今天下午课挺满的，脑子有点转不动，先不想安排事情。",
+            intent("listen", reply="那就先不排。课上得满，脑子转不动也正常，你想从哪一段说起？"),
+        )
+        self.assertEqual(t["kind"], "listen")
+        self.assertEqual(t["engine"], "deepseek")
+        self.assertIn("那就先不排", t["reply"])

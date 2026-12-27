@@ -109,7 +109,7 @@ class Handler(BaseHTTPRequestHandler):
         if len(lengths) != 1 or not re.fullmatch(r"[0-9]{1,9}", lengths[0]):
             return self.respond(400, dict(error="请求长度不正确"))
         size = int(lengths[0])
-        if size > 16384:
+        if size > 1_000_000:
             return self.respond(413, dict(error="请求过长，请精简后再试"))
         try:
             data = json.loads(self.rfile.read(size).decode("utf8"))

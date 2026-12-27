@@ -26,11 +26,9 @@ class Forecast(unittest.TestCase):
         self.assertIsNone(forecast(SAMPLE[:-1], "2022-03-20", "full"))
         self.assertIsNone(forecast(SAMPLE, "2022-03-20", "off"))
         last = [{"day": "2022-03-19", "q4": 2}]
-        light = forecast(last, "2022-03-20")
+        self.assertIsNone(forecast(last, "2022-03-20", "full"))
         simple = forecast(last + [{"day": "2022-03-20", "q4": 5}], "2022-03-20", "full")
-        self.assertEqual(simple["mode"], "light")
-        self.assertEqual(simple["probability"], light["probability"])
-        self.assertTrue(simple["fallback"])
+        self.assertIsNone(simple)
         for invalid in ({"q4": True}, {"q4": 0}, {"q4": 3, "pid": "stranger"}):
             with self.assertRaises(ValueError):
                 forecast([dict(invalid, day="2022-03-19")], "2022-03-20")

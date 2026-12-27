@@ -139,9 +139,9 @@ export const engines = {
   fallback: '本地接管',
   verified_template: '本机核验文本',
 };
-export const modes = { off: '关闭预测', light: '一题版', full: '六题版' };
+export const modes = { off: '关闭预测', full: '六题网络' };
 export const sources = { off: '天气关闭', live: '实时预报', clear: '情景 · 少雨', rain: '情景 · 有雨' };
-export const pages = { today: '今日安排', diary: '精力日记', logs: '运行记录', study: '模型对照' };
+export const pages = { today: '今日安排', diary: '问卷', logs: '运行记录', study: '模型对照' };
 export const activeTurn = (c) => c.current && c.turns.find((t) => t.plan?.id === c.current);
 const exampleLabels = {
   pool: '游泳与组会',
@@ -159,7 +159,7 @@ export const sampleInfo = {
   rain: '逐小时查看情景预报，改选可行的室内活动。',
   study: '优先满足独处意愿，并留出会前准备时间。',
   empty: '没有任何日记，只按时间、天气和要求安排。',
-  partial: '昨晚没有填完六项，自动退回一题版。',
+  partial: '昨晚问卷还不完整，先按时间和天气安排。',
 };
 export const exampleList = () =>
   `<p class="hint">示例均为虚构，固定在 2026 年 12 月 24 日。切换会重置示例对话和临时修改，不影响你的个人空间。</p><div class="example-list">${Object.entries(
@@ -186,6 +186,22 @@ export function header(c, page) {
 export function subhead(c, title, desc, action = '') {
   return `<div class="page-head"><div><h1>${esc(title)}</h1><p>${esc(desc)}</p></div><div class="actions">${action}</div></div>`;
 }
+function guide(c) {
+  if (c.remote_available && c.space !== 'personal') return '';
+  const row = c.diary.find((r) => r.day === c.yesterday) || {};
+  const steps = [
+    [c.remote_available, '配置对话', '把 DeepSeek 密钥写进本机 .env 后重新启动。'],
+    [['q4', 'q2', 'q6_7', 'q6_6'].every((k) => row[k]), '填写昨日问卷', '身体精力、睡眠、活动和社交时长。'],
+    [['q3', 'q5'].every((k) => row[k]), '用对话补全状态', '聊聊昨天和现在的感受，助手会打分并更新网络。'],
+  ];
+  if (steps.every((s) => s[0])) return '';
+  return `<section class="card guide"><h2>开始前三步</h2><ol>${steps
+    .map(
+      ([ok, title, hint], i) =>
+        `<li class="${ok ? 'done' : ''}"><b>${i + 1}. ${title}</b><span>${ok ? '已完成' : hint}</span></li>`,
+    )
+    .join('')}</ol><div class="actions">${c.remote_available ? '' : act('settings', '查看配置说明', 'secondary')}${act('diary', '打开问卷', 'primary')}</div></section>`;
+}
 export function today(c, draft) {
   const demo = c.space === 'demo',
     t = activeTurn(c);
@@ -196,17 +212,18 @@ export function today(c, draft) {
     : act('settings', icon('sliders', 16) + '调整设置', 'inline-btn');
   return `<div class="dayline"><div class="dayinfo"><h1>${demo ? '课间安排' : '我的安排'}</h1>${details}</div>
     <div class="actions">${demo ? '<span class="muted demo-note">虚构日记与天气</span>' : `<span class="muted demo-note">${c.remember ? '本机保存日记与反馈' : '仅此会话'}</span>`}${status}</div></div>
+    ${guide(c)}
     <div class="desk">
       <section class="card chat-panel" aria-label="活动对话">
         <div class="chat-head row"><div class="agent-name"><span class="live-dot"></span><h2>活动助手</h2>
-        <span class="small">${c.settings.online ? 'DeepSeek 已启用' : '本地模式'}</span></div>
+        <span class="small">${c.remote_available ? '对话已接通' : '待配置对话'}</span></div>
         ${act('new', icon('plus', 16) + '新对话', 'ghost')}</div>
         <div class="messages" id="messages" tabindex="0" aria-label="对话内容">
         ${c.turns.length ? c.turns.map((r, i) => bubble(c, r, i)).join('') : emptyChat(c)}
         </div>
         <div class="bottom">${suggestions(c, t)}
           <form id="composer" class="composer">
-            <textarea id="question" name="text" rows="2" maxlength="1000" placeholder="说说你有多少时间，想做点什么…" aria-label="输入安排或问题" required>${esc(draft)}</textarea>
+            <textarea id="question" name="text" rows="2" placeholder="说说你有多少时间，想做点什么…" aria-label="输入安排或问题" required>${esc(draft)}</textarea>
             <div class="row">${act('form', icon('sliders', 16) + '填写条件', 'compose-edit')}
               <div class="sendrow"><span class="muted hint-enter">Enter 发送</span><button type="submit" class="send" aria-label="发送消息" title="发送消息">${icon('send', 20)}</button></div>
             </div>
@@ -231,7 +248,10 @@ function bubble(c, r, i) {
   const detail = r.trace.length
     ? act('trace', icon('branch', 15) + r.trace.length + ' 个工具' + icon('right', 13), 'chip', r.id)
     : '';
-  const sub = `<div class="meta">${detail}<span>${engines[r.engine]} · ${r.ms >= 1000 ? (r.ms / 1000).toFixed(1) + ' s' : Math.max(1, Math.round(r.ms)) + ' ms'}</span></div>`;
+  const scored = r.emotion
+    ? `<span class="chip">情绪 ${r.emotion.emotion} · 专注 ${r.emotion.focus}</span>`
+    : '';
+  const sub = `<div class="meta">${detail}${scored}<span>${engines[r.engine] || '对话'} · ${r.ms >= 1000 ? (r.ms / 1000).toFixed(1) + ' s' : Math.max(1, Math.round(r.ms)) + ' ms'}</span></div>`;
   const p = r.plan;
   const shortcut =
     p && p.id === c.current ? act('jump', '查看安排 ' + icon('down', 14), 'link mobile-link') : '';
@@ -447,8 +467,8 @@ export function energyDetails(c, t) {
     <div class="compare-row"><span>排序提醒线</span><b>${e.retrospective ? '回放不参与排序' : '40% · ' + (e.short_first ? '已达到' : '未达到')}</b></div>
     ${e.excluded_late ? `<p class="micro">已排除在目标日或之后才补记的 ${e.excluded_late} 条历史记录。</p>` : ''}
     ${sensitivity(e)}
-    <p class="note">${e.retrospective ? '包含目标日才补记的信息，仅供回放。' : ''}${e.fallback ? '昨天六题未填全，本轮改用一题版。' : ''}${e.observations < 7 ? '个人参照不足一周，请谨慎参考。' : ''}昨天单独输入，参照窗从前天向前计算。模型对个人日间波动的辨别有限，不能判断当下体力。</p>
-    ${act('diary', '查看日记', 'secondary')} ${c.example === 'reading'
+    <p class="note">${e.retrospective ? '包含目标日才补记的信息，仅供回放。' : ''}${e.observations < 7 ? '个人参照不足一周，请谨慎参考。' : ''}昨天单独输入，参照窗从前天向前计算。模型对个人日间波动的辨别有限，不能判断当下体力。</p>
+    ${act('diary', '查看问卷', 'secondary')} ${c.example === 'reading'
       ? act('compareReading', '对照原始阅读示例', 'primary')
       : act('study', '对照模型', 'primary')}`;
 }
@@ -538,16 +558,16 @@ export function settings(c) {
     ? '启用后，向 DeepSeek 发送经基础遮盖的本轮消息、必要上下文、工具可用性和计划摘要。日记表、预测概率与天气结果留在本机。请勿在消息中写入隐私信息。可能产生费用。'
     : c.offline
       ? '启动时已禁用外部服务。'
-      : '本机未配置密钥。可以直接使用本地模式。';
+      : '本机未配置密钥。请把 DEEPSEEK_API_KEY 写进项目目录的 .env，然后重新启动。';
   return `<form class="stack" id="settings">
     <p class="hint">当前是${demo ? '体验示例' : '个人空间'}。修改天气或预测设置会使之前的计划失效。</p>
     <div class="fields">
     ${label('所在城市', select('city', Object.fromEntries(c.cities.map((x) => [x, x])), s.city))}
     ${label('天气来源', select('source', opts, s.source))}
-    ${label('全天精力预测', select('mode', { off: '不使用', light: '一题版 · 昨日身体精力与个人历史', full: '六题版 · 加入睡眠、专注、情绪、活动、社交' }, s.mode), 'span-all')}
+    ${label('全天精力预测', select('mode', { off: '不使用', full: '六题网络 · 问卷与对话共同提供输入' }, s.mode === 'light' ? 'full' : s.mode), 'span-all')}
     </div>
     <p class="micro">${demo ? '示例使用本地生成的天气。切换到我的空间可查询实际预报。' : '启用天气后，将城市中心坐标与日期发给 Open-Meteo，不发送精确位置和日记。'}预测在本机完成。</p>
-    ${switcher('online', '使用 DeepSeek 对话', remote, s.online, !c.remote_available)}
+    <p class="note">${remote}</p>
     ${demo ? '' : switcher('remember', '本机保存日记和反馈', '保存在本机 SQLite 文件中，未加密。此浏览器以 Cookie 找回记录。关闭会删除已存副本，当前会话暂时保留。', c.remember)}
     <p class="micro">聊天记录仅存于服务内存，重启或闲置 8 小时后清除。不要输入姓名、账号等隐私内容。${demo ? '' : '清理浏览器前请在此删除本机记录。'}</p>
     ${demo ? '' : act('erase', '清空个人数据', 'link destructive')}
@@ -560,7 +580,7 @@ export function feedbackForm(t, reason) {
   return `<form id="feedback" class="stack">
    ${label('实际尝试的安排', select('choice', map, 'first'))}
    ${label('执行结果', select('reason', { '': '请选择', ...feedback }, reason || '', 'required'))}
-   <p class="note">反馈与当前安排绑定。只影响本次对话的后续建议，不修改精力日记或训练标签。</p>
+   <p class="note">选一个最接近的结果即可。确认后会更新当前情绪和后续安排，不改训练标签。</p>
    <input type="hidden" name="plan_id" value="${esc(p.id)}">
    ${footer('确认记录')}</form>`;
 }
@@ -597,15 +617,13 @@ function dailyForm(c, row, isDraft = false) {
   return `<form id="diary" class="stack"><div class="row"><h2>${filled ? '编辑回顾' : '记录一天'}</h2>${isDraft ? '' : act('day', '昨天', 'link', c.yesterday)}</div>
     ${label('回顾日期', input('day', 'date', row.day, `min="1900-01-01" max="${c.day}" ${isDraft ? 'readonly' : ''} required`))}
     <fieldset><legend>全天身体精力</legend><div class="rating">${['很低', '较低', '一般', '较高', '很高'].map((v, i) => `<label><input type="radio" name="q4" value="${i + 1}" ${row.q4 === i + 1 ? 'checked' : ''} required><span>${i + 1}<small>${v}</small></span></label>`).join('')}</div></fieldset>
-    <details ${c.settings.mode === 'full' || row.q2 ? 'open' : ''} class="optional"><summary>补充五项 <small>选填，用于六题版</small></summary>
-      <div class="fields">${Object.entries(qNames)
-        .slice(1)
-        .map(([k, v]) =>
-          label(v, select(k, k.startsWith('q6') ? bins : scores, row[k] || ''), k === 'q5' ? 'span-all' : ''),
-        )
-        .join('')}</div>
-    </details>
-    <p class="micro">请在一天结束后回顾全天。当天补记后，对当天的预测仅供回放。缺项可留空。保存会使旧安排失效。</p>
+    <div class="fields">
+      ${label('睡眠质量', select('q2', scores, row.q2 || ''))}
+      ${label('身体活动时长', select('q6_7', bins, row.q6_7 || ''))}
+      ${label('社交时长', select('q6_6', bins, row.q6_6 || ''))}
+    </div>
+    <p class="micro">专注 ${row.q3 ?? '待对话提取'} · 情绪 ${row.q5 ?? '待对话提取'}。这两项由对话打分写入，问卷只收客观记录。</p>
+    <p class="micro">请填写已经结束的一天。当天补记后，对当天的预测仅供回放。保存会使旧安排失效。</p>
     <div class="formfoot">${filled && !isDraft ? act('delete', '删除这天', 'ghost destructive', row.day) : ''}<button class="primary" type="submit">${filled ? '更新回顾' : '保存回顾'}</button></div>
   </form>`;
 }
@@ -639,10 +657,10 @@ export function diaryPage(c, chosen) {
   return (
     subhead(
       c,
-      '精力日记',
+      '问卷',
       c.space === 'demo'
         ? '当前是虚构记录，编辑不会写入个人空间。'
-        : '每天填一题即可。补齐五项后可尝试综合预测。',
+        : '客观项目填问卷，情绪和专注由对话提取。六项齐全后网络才会计算。',
       act('settings', icon('sliders', 16) + modes[c.settings.mode], 'secondary') +
         act('day', icon('plus', 15) + '记录今天', 'primary', c.day),
     ) +
@@ -715,7 +733,7 @@ const fieldLabels = {
 const issueLabels = {
   invalid_sequence: '工具顺序或格式无效', duplicate_dependency: '重复工具',
   unknown_dependency: '出现未知工具', dependency_adjustment: '按权限和候选条件调整工具',
-  explicit_intent: '与明确意图冲突，使用本地判断', unavailable: '服务暂不可用',
+  unavailable: '服务暂不可用',
   invalid_response: '返回格式有误', unsupported_response: '回答包含未核实的内容',
   ungrounded_detail: '计划外的描述', evidence_mismatch: '编号或占位符不一致',
   single_tool_required: '需要一个明确意图', invalid_fields: '字段不符合约定',

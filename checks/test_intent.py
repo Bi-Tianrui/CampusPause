@@ -24,6 +24,7 @@ class Turns(unittest.TestCase):
         self.assertEqual(self.read("上海下午五点到六点天气怎么样")["action"], "get_weather")
         self.assertEqual(self.read("我今天精力怎么样？")["action"], "forecast_energy")
         self.assertEqual(self.read("和室友闹别扭了，先听我说就好")["action"], "listen")
+        self.assertEqual(self.read("今天下午课挺满的，脑子有点转不动，先不想安排事情。")["action"], "listen")
         self.assertEqual(self.read("太累了，没做完，换一个吧", {"activity": "swim"})["reason"], "tired")
         a = self.read("下午五点到七点不想游泳，想一个人慢跑，不想淋雨。")["updates"]
         self.assertEqual(a["activity"], "run")

@@ -42,7 +42,8 @@ class LocalWorkspaces(unittest.TestCase):
         self.submit("entry", row=dict(day=self.c["yesterday"], q4=1))
         self.submit("settings", values={"mode": "full"})
         t = self.submit("chat", text="查看今天的精力预测")["turns"][-1]
-        self.assertTrue(t["energy"]["fallback"])
+        self.assertIsNone(t["energy"])
+        self.assertEqual(t["forecast_status"], "incomplete")
         self.assertEqual(self.make().read(A, "personal")["diary"], [])
         self.assertEqual(list(self.where.iterdir()), [])
         self.submit("remember", enabled=True)
@@ -56,7 +57,7 @@ class LocalWorkspaces(unittest.TestCase):
         self.assertEqual(latest["diary"], self.c["diary"])
         self.assertEqual(latest["feedback"], self.c["feedback"])
         self.assertFalse(latest["turns"])
-        self.assertFalse(latest["settings"]["online"])
+        self.assertTrue(latest["settings"]["online"])
         self.assertEqual(latest["settings"]["source"], "off")
         self.c = latest
         self.submit("remember", enabled=False)
@@ -139,21 +140,21 @@ class LocalWorkspaces(unittest.TestCase):
         self.assertIsNone(self.c["turns"][-1]["energy"])
 
     def test_late_entries_are_visible_as_replays_and_never_stored_in_chat_exports(self):
-        self.submit("settings", values={"mode": "light"})
+        self.submit("settings", values={"mode": "full"})
         self.submit("chat", text="昨天身体精力2分，运动半小时。")
         t = self.c["turns"][-1]
         self.assertEqual(t["draft"]["q4"], 2)
         self.assertFalse(self.c["diary"])
-        self.submit("entry", row=t["draft"])
+        self.submit("entry", row=dict(t["draft"], q2=2, q3=3, q5=3, q6_6=2, q6_7=2))
         self.assertFalse(self.c["turns"][-1].get("draft"))
         self.submit("remember", enabled=True)
         self.app = self.make()
         self.c = self.app.read(A, "personal")
-        self.submit("settings", values={"mode": "light"})
+        self.submit("settings", values={"mode": "full"})
         self.submit("chat", text="看一下今天的精力预测")
         t = self.c["turns"][-1]
         self.assertTrue(t["energy"]["retrospective"])
         self.assertIn("补记", t["reply"])
-        self.submit("entry", row={"day": self.c["day"], "q4": 4})
+        self.submit("entry", row={"day": self.c["day"], "q4": 4, "q2": 3, "q3": 3, "q5": 3, "q6_7": 2, "q6_6": 2})
         self.submit("chat", text="看看明天精力怎么样")
         self.assertFalse(self.c["turns"][-1]["energy"]["retrospective"])

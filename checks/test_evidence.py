@@ -5,36 +5,39 @@ from campuspause.runtime import ROOT
 
 class Receipts(unittest.TestCase):
     def test_evidence_is_verifiable_and_retest_never_replaces_initial_results(self):
-        from scripts.review_examples import inspect
+        from scripts.review_examples import inspect_browser, model_effect
 
-        d = inspect()
-        self.assertEqual(d["online"]["original"]["tools_ok"], 23)
-        self.assertEqual(d["online"]["original"]["proposals_expected"], 12)
-        self.assertEqual(d["online"]["original"]["proposals_executed"], 11)
-        self.assertEqual(d["online"]["original"]["proposals_total"], 20)
-        self.assertEqual(d["online"]["original"]["plan_checks"], 15)
-        self.assertEqual(d["online"]["original"]["task_success"], 15)
-        self.assertEqual(d["online"]["repeats"]["task_success"], 10)
-        self.assertEqual(d["online"]["calls"], 83)
-        self.assertEqual(d["retest"]["original"]["tasks"], 1)
-        self.assertEqual(d["retest"]["repeats"]["task_success"], 2)
-        self.assertEqual(d["offline"]["original"]["task_success"], 16)
-        self.assertEqual(d["offline"]["repeats"]["task_success"], 12)
-        self.assertEqual(d["offline"]["calls"], 0)
+        def pack(name):
+            return json.loads((ROOT / "examples" / (name + ".json")).read_bytes())
+
+        online, offline, retest = pack("online"), pack("offline"), pack("retest")
+        self.assertEqual(online["summary"]["correct_tools"], 23)
+        self.assertEqual(online["summary"]["proposed_matches"], 11)
+        self.assertEqual(online["summary"]["success"], 15)
+        self.assertEqual(online["summary"]["repeat_success"], 10)
+        self.assertEqual(online["summary"]["total_remote_calls"], 83)
+        self.assertEqual(retest["summary"]["unique"], 1)
+        self.assertEqual(retest["summary"]["repeat_success"], 2)
+        self.assertEqual(offline["summary"]["success"], 16)
+        self.assertEqual(offline["summary"]["repeat_success"], 12)
+        self.assertEqual(offline["summary"].get("total_remote_calls", 0), 0)
         for name in ("offline_v2", "online_v2"):
-            self.assertEqual(d[name]["original"]["task_success"], 28)
-            self.assertEqual(d[name]["original"]["tools_ok"], 43)
-            self.assertEqual(d[name]["repeats"]["task_success"], 26)
-            self.assertEqual(d[name]["model_effect"]["plans"], 30)
-            self.assertEqual(d[name]["model_effect"]["with_prediction"], 26)
-            self.assertEqual(d[name]["model_effect"]["first_changed"], 6)
-            self.assertEqual(d[name]["model_effect"]["only_backup_changed"], 0)
-            self.assertEqual(
-                d[name]["model_effect"]["changed_cases"], ["06", "09", "10", "23", "24", "25"]
-            )
-        self.assertEqual(d["offline_v2"]["calls"], 0)
-        self.assertEqual(d["online_v2"]["calls"], 162)
-        self.assertEqual(d["browser"]["turns"], 48)
+            data = pack(name)
+            effect = model_effect(data["runs"])
+            self.assertEqual(data["summary"]["success"], 28)
+            self.assertEqual(data["summary"]["correct_tools"], 43)
+            self.assertEqual(data["summary"]["repeat_success"], 26)
+            self.assertEqual(effect["plans"], 30)
+            self.assertEqual(effect["with_prediction"], 26)
+            self.assertEqual(effect["first_changed"], 6)
+            self.assertEqual(effect["only_backup_changed"], 0)
+            self.assertEqual(effect["changed_cases"], ["06", "09", "10", "23", "24", "25"])
+        self.assertEqual(pack("offline_v2")["summary"].get("total_remote_calls", 0), 0)
+        self.assertEqual(pack("online_v2")["summary"]["total_remote_calls"], 162)
+        self.assertEqual(
+            inspect_browser(json.loads((ROOT / "examples/browser_timing.json").read_bytes()))["turns"],
+            48,
+        )
 
     def test_synthetic_receipts_keep_each_layer_separate(self):
         pack = json.loads((ROOT / "examples/online_v2.json").read_bytes())

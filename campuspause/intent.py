@@ -352,7 +352,10 @@ def understand(text, facts, now):
         and not u
     ):
         return dict(action="review", updates={})
-    if re.search("只想(倾诉|聊聊|说说)|先听我|先别安排|不用建议|听我说", s):
+    if re.search(
+        "只想(倾诉|聊聊|说说)|先听我|先别安排|不用建议|听我说|不想安排|先不安排|不用安排|别安排了",
+        s,
+    ):
         return dict(action="listen", updates={k: v for k, v in u.items() if k == "mood"})
     if re.search(
         "没(能去|去|完成|做完|来得及|执行|有去|赶上)|做完了|已完成|完成了|反馈|这次不喜欢|最终没|实际没",
@@ -375,7 +378,7 @@ def understand(text, facts, now):
         matches
         or rejected
         or re.search(
-            "安排|规划|计划|活动|推荐|做什么|改约|调整|重排|改为|换一个|放松|怎么办|建议|干什么|干点|做点",
+            r"(?<![不别用])安排|规划|计划|活动|推荐|做什么|改约|调整|重排|改为|换一个|放松|怎么办|建议|干什么|干点|做点",
             s,
         )
     )

@@ -7,6 +7,7 @@ from time import monotonic
 
 from .agent import Assistant, FEEDBACK, code, workspace
 from .clock import local_now, minutes
+from .emotion import OBJECTIVE, merge_pending
 from .guard import interrupt, redact
 from .planning import ACTIVITIES
 from .runtime import day_value, validate_diary
@@ -17,24 +18,24 @@ from .weather import CITIES
 EXAMPLES = {
     "pool": (
         "low",
-        "light",
+        "full",
         "clear",
         "17:00 下课，18:40 前要回来。想去游泳，泳池确认开放，往返 20 分钟，换洗 30 分钟，至少游 40 分钟。来不及就散步。",
     ),
     "walk": ("low", "full", "clear", "下午五点到六点有空，想去校园走一圈，帮我选条路线。"),
     "reading": ("low", "full", "clear", "17:00 到 18:00 想在图书馆阅读，预留 10 分钟。"),
-    "rain": ("steady", "light", "rain", "16:00 到 17:00，想去操场走走，不想淋雨。"),
+    "rain": ("steady", "full", "rain", "16:00 到 17:00，想去操场走走，不想淋雨。"),
     "study": (
         "steady",
-        "light",
+        "full",
         "clear",
         "15:10 到 16:00，有点心烦，想一个人在图书馆自习，预留十分钟。",
     ),
-    "empty": ("empty", "light", "clear", "17:00 到 18:00，没有历史日记，想和朋友出去走走。"),
+    "empty": ("empty", "full", "clear", "17:00 到 18:00，没有历史日记，想和朋友出去走走。"),
     "partial": ("partial", "full", "clear", "下午四点到五点，想去校园散步。"),
 }
 OPTIONS = {
-    "mode": ("off", "light", "full"),
+    "mode": ("off", "full"),
     "source": ("clear", "rain", "live", "off"),
     "city": tuple(CITIES),
 }
@@ -162,7 +163,9 @@ class Service:
             tomorrow=str(day + timedelta(days=1)),
             now="10:00" if space == "demo" else local_now().strftime("%H:%M"),
             offline=self.offline,
-            remote_available=bool(self.bot.provider) and not self.offline,
+            remote_available=bool(self.bot.provider)
+            and not self.offline
+            and not getattr(self.bot.provider, "practice", False),
             cities=list(CITIES),
         )
         return out
@@ -205,7 +208,13 @@ class Service:
                 and body["values"].get("source") == "live"
             ):
                 raise ValueError("当前以离线模式运行，无法请求天气")
-            change_settings(ctx, body.get("values"), bool(self.bot.provider) and not self.offline)
+            change_settings(
+                ctx,
+                body.get("values"),
+                bool(self.bot.provider)
+                and not self.offline
+                and not getattr(self.bot.provider, "practice", False),
+            )
         elif op in ("entry", "delete_entry"):
             row = body.get("row")
             if op == "entry":
@@ -217,7 +226,10 @@ class Service:
                 raise ValueError("只能填写今天或更早的日记")
             dates = {r["day"]: r for r in ctx["diary"]}
             if op == "entry":
-                dates[d] = row.copy()
+                previous = dates.get(d, {})
+                kept = {k: previous[k] for k in previous if k not in OBJECTIVE and k != "day"}
+                merged = merge_pending(ctx, {**kept, **row, "day": d})
+                dates[d] = merged
                 ctx["entered"][d] = ctx["day"]
             elif d in dates:
                 del dates[d]

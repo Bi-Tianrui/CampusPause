@@ -73,5 +73,5 @@ class Decision(unittest.TestCase):
         changed = a.send(c, "再安排一下")["energy"]["sensitivity"]
         self.assertNotIn("lower", changed["q6_6"])
         self.assertNotIn("higher", changed["q6_7"])
-        c["settings"]["mode"] = "light"
-        self.assertEqual(set(a.send(c, "改为散步")["energy"]["sensitivity"]), {"q4"})
+        c["settings"]["mode"] = "off"
+        self.assertIsNone(a.send(c, "改为散步")["energy"])

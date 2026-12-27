@@ -80,7 +80,7 @@ class LocalAPI(unittest.TestCase):
             self.visit("/api/change", body=args, cookie=cookie, origin="https://test.invalid"), 403
         )
         self.assertEqual(self.visit("/api/change", raw=b"bad json", cookie=cookie), 400)
-        self.assertEqual(self.visit("/api/change", raw=b" " * 25000, cookie=cookie), 413)
+        self.assertEqual(self.visit("/api/change", raw=b" " * 1_000_001, cookie=cookie), 413)
         self.assertEqual(self.visit("/api/change", body=args), 403)
 
     def test_source_credentials_and_data_are_never_a_static_route(self):

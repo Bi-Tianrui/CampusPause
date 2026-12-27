@@ -366,7 +366,7 @@ async function sendForm(form) {
       return update('feedback', { ...f, confirmed: true }, '已记录反馈');
     case 'settings': {
       const remember = el.remember?.checked;
-      const values = { city: f.city, source: f.source, mode: f.mode, online: el.online.checked };
+      const values = { city: f.city, source: f.source, mode: f.mode };
       await command('settings', { values });
       if (remember !== undefined && ctx.remember !== remember)
         await command('remember', { enabled: remember });

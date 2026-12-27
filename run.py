@@ -47,7 +47,9 @@ def main():
         except ImportError:
             cli.error("--torch 需要先安装 requirements.txt 依赖，可去掉 --torch 直接运行。")
     bot = Assistant(
-        provider=None if args.offline else provider(), backend="torch" if args.torch else "python"
+        provider=None if args.offline else provider(),
+        backend="torch" if args.torch else "python",
+        live=True,
     )
     app = Service(args.data_dir.expanduser(), assistant=bot, offline=args.offline)
     try:
@@ -56,7 +58,8 @@ def main():
         cli.error("端口可能被占用。可加 --port 8766 后重试。")
     url = f"http://127.0.0.1:{server.server_port}/"
     print("课间 CampusPause   " + url, flush=True)
-    print("默认本地运行。按 Ctrl+C 停止服务。", flush=True)
+    ready = "对话服务已配置。" if bot.provider else "尚未配置对话服务，请先写入本机 .env 后重启。"
+    print(ready + "按 Ctrl+C 停止服务。", flush=True)
     if not args.no_open:
         threading.Timer(0.35, webbrowser.open, args=[url]).start()
     with server:

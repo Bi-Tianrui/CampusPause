@@ -1,7 +1,8 @@
+import json
 import unittest
 from campuspause.agent import Assistant, workspace
 from campuspause.remote import DeepSeek
-from checks.test_remote import intent
+from checks.test_remote import intent, scored
 
 
 class Revisions(unittest.TestCase):
@@ -45,13 +46,32 @@ class Revisions(unittest.TestCase):
         self.assertEqual(r["plan"]["first"]["kind"], "read")
 
     def test_cannot_guess_fatigue_or_bypass_an_explicit_request_to_listen(self):
-        a = Assistant(
-            provider=DeepSeek(transport=lambda _: intent("plan_activity", feeling="tired", use=[]))
-        )
+        def api(payload):
+            if "tools" in payload:
+                text = json.loads(payload["messages"][-1]["content"])["message"]
+                if "先听我说" in text:
+                    return intent("listen", reply="好，我先听你说。")
+                if "天气怎么样" in text:
+                    return intent("get_weather", start="17:00", end="18:00")
+                return intent(
+                    "plan_activity", start="15:00", end="17:00", feeling="tired", use=[]
+                )
+            body = json.loads(payload["messages"][-1]["content"])
+            facts = body.get("facts") or {}
+            if "主选" in facts:
+                text = f"可以先{facts['主选']}，安排{facts['时长']}。"
+            elif "天气" in facts:
+                text = facts["天气"]
+            else:
+                text = "我在。"
+            from checks.test_remote import response
+            return response({"id": body["id"], "text": text})
+
+        a = Assistant(provider=DeepSeek(transport=scored(api)))
         c = workspace()
         c["settings"]["online"] = True
         t = a.send(c, "15:00 到 17:00，想去校园散步。")
-        self.assertEqual(t["plan"]["first"]["kind"], "long_walk")
+        self.assertEqual(t["plan"]["first"]["kind"], "short_walk")
         t = a.send(c, "先听我说，别安排。")
         self.assertEqual(t["kind"], "listen")
         self.assertFalse(t["trace"])

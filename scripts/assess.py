@@ -14,7 +14,7 @@ from campuspause.clock import minutes
 from campuspause.runtime import MODELS, ROOT
 
 SPEC = ROOT / "checks/scenarios.json"
-DIGEST = "f660447ce53702e63d1bff75b11ac6352c2e7dd263ced3c6209f690c0a7d45c5"
+DIGEST = "85e2ca70682cf279f3f8b46ec9702694e7f546641a60a3412497d7d3455ccfc9"
 EXTENSION = "28670699738c8f9741f957d28b8d35a8d7ee4db4d09709c47fcc62309f0167cb"
 ANNOTATIONS = "d2a1cd4b935008d62ea943121a0b3e99ea6878bf2bb4e9be30270522b96073a8"
 NAMES = dict(
@@ -51,7 +51,7 @@ def annotations():
 
 def fixture(case):
     ctx = workspace(case.get("profile", "steady"))
-    ctx["settings"].update(mode=case.get("mode", "light"), source=case.get("snapshot", "clear"))
+    ctx["settings"].update(mode=case.get("mode", "full"), source=case.get("snapshot", "clear"))
     if case.get("yesterday"):
         ctx["diary"][0].update(case["yesterday"])
     for lag in case.get("late", []):
